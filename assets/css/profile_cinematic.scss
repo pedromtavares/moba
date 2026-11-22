@@ -144,7 +144,11 @@
   #user-ranking .profile-leaderboard-table :is(td, th):last-child { width: 96px; text-align: center; }
   :is(#user-ranking .profile-leaderboard-table, .profile-history-table) td { height: 80px; padding: 14px 10px; vertical-align: middle; border-top: 0; border-bottom: 1px solid #baa98a1a; }
   #user-ranking .profile-leaderboard-table td { height: 60px; padding-block: 4px; }
-  #user-ranking .listing-pager-viewport[data-full-page] .profile-leaderboard-table { height: 100%; }
+  #user-ranking .listing-pager-viewport[data-full-page] .profile-leaderboard-table {
+    height: 100%;
+    // Fixed cell heights make Firefox allocate the extra space to the hidden header.
+    td { height: auto; }
+  }
   #user-profile:has(.profile-history-table) { padding-bottom: 0; }
   #user-profile .profile-history-table td { height: 60px; padding: 6px 10px; }
   #user-profile .profile-history-row .profile-ranked-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

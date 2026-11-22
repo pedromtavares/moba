@@ -72,13 +72,16 @@ defmodule Moba.Game.Training.Combat do
     turn = %{turn | battle: nil, orders: nil}
     turns = duel.battle.turns ++ [turn]
     finished = turn.attacker.current_hp <= 0 || turn.defender.current_hp <= 0 || length(turns) >= 100
-    survivor = if finished, do: Enum.filter([turn.attacker, turn.defender], &(&1.current_hp > 0)), else: []
 
-    winner =
-      case survivor do
-        [h] -> Enum.find([duel.battle.attacker, duel.battle.defender], &(&1.id == h.hero_id))
-        _ -> nil
+    winner_id =
+      cond do
+        !finished -> nil
+        turn.attacker.current_hp <= 0 -> turn.defender.hero_id
+        turn.defender.current_hp <= 0 -> turn.attacker.hero_id
+        true -> duel.battle.defender_id
       end
+
+    winner = Enum.find([duel.battle.attacker, duel.battle.defender], &(&1.id == winner_id))
 
     battle = %{
       duel.battle

@@ -340,7 +340,8 @@ defmodule Moba.Game.TeamTraining do
           cond do
             remaining.dire == [] && remaining.radiant != [] -> :radiant
             remaining.radiant == [] && remaining.dire != [] -> :dire
-            true -> :draw
+            duel.battle.winner_player_id == hd(e.radiant).hero.player.id -> :radiant
+            true -> :dire
           end
 
         finish(run, %{e | status: :finished, winner: winner})
@@ -396,17 +397,11 @@ defmodule Moba.Game.TeamTraining do
             hero = %{unit.hero | pve_current_turns: run.turns_left}
             defender = hd(e.dire).hero
 
-            winner =
-              case e.winner do
-                :radiant -> hero
-                :dire -> defender
-                :draw -> nil
-              end
-
+            winner = if won, do: hero, else: defender
             updates = Game.Training.pve_score_updates(hero, defender, winner)
             unit = %{unit | hero: struct(hero, updates)}
 
-            if e.winner == :dire && unit.hero.pve_state == "alive", do: restore(unit), else: unit
+            if !won && unit.hero.pve_state == "alive", do: restore(unit), else: unit
           else
             unit
           end

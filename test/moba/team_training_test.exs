@@ -586,6 +586,77 @@ defmodule Moba.Game.TeamTrainingTest do
     end
   end
 
+  test "Double Edge double knockouts count as losses and refund the target turn in either reward mode", %{
+    scope: scope,
+    run: run
+  } do
+    double_edge = Game.get_skill_by_code!("double_edge", false, 1)
+
+    for tier <- [0, 4], mode <- [:shared, :focus] do
+      run = %{run | pve_tier: tier, turns_left: 1, reward_mode: mode}
+      unit = simple_unit(run.heroes[1], 1, 100)
+
+      unit = %{
+        unit
+        | hero: %{unit.hero | pve_tier: tier, speed: 100, skills: [double_edge], skill_order: [double_edge.code]}
+      }
+
+      target = hd(run.targets[1])
+      opponent = simple_unit(target.opponent, 1, 0)
+      target = %{target | opponent: opponent, defender: opponent.hero}
+      run = run |> put_in([:heroes, 1], unit) |> put_in([:targets, 1], [target])
+
+      finished = TeamTraining.battle(run, target.id) |> finish_team(scope)
+      [battle] = hd(finished.encounters).battles
+      [turn] = battle.turns
+      assert turn.skill_code == "double_edge"
+      assert turn.attacker.current_hp <= 0
+      assert turn.defender.current_hp <= 0
+      assert battle.winner_id == opponent.id
+      assert battle.winner_player_id == opponent.hero.player.id
+      assert finished.last_result.winner == :dire
+      assert finished.last_result.rewards == []
+      assert finished.turns_left == 1
+      assert finished.reserve_turns == run.reserve_turns
+      assert finished.heroes[1].hero.losses == 1
+      assert finished.heroes[1].deaths == 1
+      assert finished.heroes[1].hero.buybacks == 0
+
+      assert Enum.all?(finished.heroes, fn {id, unit} ->
+               unit.hero.total_gold_farm == run.heroes[id].hero.total_gold_farm &&
+                 unit.hero.total_xp_farm == run.heroes[id].hero.total_xp_farm
+             end)
+
+      if tier == 0 do
+        refute TeamTraining.dead?(finished.heroes[1])
+      else
+        assert TeamTraining.dead?(finished.heroes[1])
+        revived = TeamTraining.shard_buyback(finished)
+        refute TeamTraining.dead?(revived.heroes[1])
+        assert revived.turns_left == 1
+        assert revived.heroes[1].hero.buybacks == 0
+      end
+    end
+  end
+
+  test "a target reaching the turn limit counts as a loss and refunds its farming turn", %{scope: scope, run: run} do
+    target = hd(run.targets[1])
+    unit = simple_unit(run.heroes[1], 1000, 0)
+    unit = %{unit | hero: %{unit.hero | speed: 100}}
+    opponent = simple_unit(target.opponent, 1000, 0)
+    target = %{target | opponent: opponent, defender: opponent.hero}
+    run = run |> put_in([:heroes, 1], unit) |> put_in([:targets, 1], [target])
+
+    finished = TeamTraining.battle(run, target.id) |> finish_team(scope)
+    [battle] = hd(finished.encounters).battles
+    assert length(battle.turns) == 100
+    assert battle.winner_id == opponent.id
+    assert finished.last_result.winner == :dire
+    assert finished.last_result.rewards == []
+    assert finished.turns_left == run.turns_left
+    assert finished.heroes[1].hero.losses == 1
+  end
+
   test "the first league pairing uses Speed and item Speed in either reward mode", %{run: run} do
     for mode <- [:shared, :focus],
         {speed, item_speed, tier, side} <- [
