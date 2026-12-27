@@ -1,0 +1,594 @@
+// The player owns the whole left page, from the portraits to the item slots.
+// On compact screens the portraits and build travel together above the rivals.
+.game-page #team-training-page {
+  .loadout-label { display: none; }
+  :is(#hero-bar,.hero-bar) .hud-build .hud-build-actions {
+    .col { gap: 6px; }
+    button {
+      --edge: #f6c97b;
+      --fill: linear-gradient(100deg,#584127,#31251f 65%,#4e3825);
+      position: relative; isolation: isolate; display: inline-flex !important;
+      align-items: center; justify-content: center; gap: 6px;
+      min-height: 0; height: var(--title,30px); padding: 0 clamp(14px,2.4cqw,28px) !important;
+      margin: 0 !important; border: 0; border-radius: 0;
+      clip-path: polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);
+      color: #ffe1a4; background: var(--edge);
+      font: 400 clamp(16px,2.2cqw,25px)/1 var(--fl-display);
+      text-transform: uppercase; letter-spacing: .055em;
+      &::before {
+        content: ''; position: absolute; inset: 1px; z-index: -1;
+        clip-path: inherit; background: var(--fill);
+      }
+      > i { width: 1.08em; height: 1.08em; margin: 0 !important; }
+      &[phx-click="start-edit"] {
+        padding-right: clamp(24px,3.6cqw,42px) !important;
+        &::after {
+          content: ''; position: absolute; inset: 0 8px 0 auto; width: 4px;
+          transform: skew(-14deg); background: var(--edge); box-shadow: -5px 0 #f9c77b4f;
+        }
+      }
+      &[phx-click="cancel-edit"] { --edge: #8497af; --fill: #172132; color: #ced8e7; }
+      &[type=submit], &:hover, &:focus-visible {
+        --fill: var(--fl-gold); --edge: #fff0b1; color: #281508;
+      }
+      &:focus-visible { --edge: white; --fill: white; }
+      &:active { filter: brightness(.86); }
+      @media(prefers-reduced-motion: no-preference) {
+        transition: color .16s ease, filter .16s ease;
+        > i { transition: transform .2s ease; }
+        &:hover > i { transform: translateY(-1px) scale(1.08); }
+      }
+    }
+  }
+  .camp-heading {
+    --label: #ffda92;
+    flex: none; display: flex; align-items: center; gap: 9px;
+    margin: 0; padding: 0 3px;
+    height: clamp(32px,4.2svh,51px);
+    color: var(--label); font: 900 clamp(11px,.85vw,16px)/1 'Nunito',sans-serif;
+    text-transform: uppercase; letter-spacing: .19em;
+    text-shadow: 0 2px 5px #020813;
+    > i { width: 1.28em; height: 1.28em; }
+    &::after {
+      content: ''; height: 1px; flex: 1;
+      background: linear-gradient(90deg,var(--label),transparent); opacity: .56;
+    }
+  }
+  .camp-opponent-heading { --label: #ffab96; }
+  @media(max-width: 999px) {
+    .camp-heading { margin: 4px 0; }
+  }
+}
+
+.game-page #team-training-page:has(> .has-team-camp:not(.d-none)) {
+  display: grid;
+  grid-template-columns: minmax(0,1.27fr) minmax(430px,1fr);
+  grid-template-rows: auto auto minmax(0,1fr) auto;
+  gap: 0 clamp(15px,1.35vw,32px);
+  padding-bottom: 10px; min-height: 630px;
+  #training-party {
+    bottom: 0;
+    &::after { background: linear-gradient(#071225dc 18%,transparent 36%,#060e1c69); }
+  }
+  > .has-team-camp {
+    display: grid;
+    grid-area: 1 / 1 / -1 / -1; grid-template-columns: subgrid; grid-template-rows: subgrid;
+    gap: inherit;
+    > .training-ascent { grid-row: 1; }
+    .camp-team-heading { grid-area: 2 / 1; }
+    .camp-opponent-heading { grid-area: 2 / 2; }
+    .team-targets { grid-area: 3 / 2 / -1 / 3; }
+    .hero-bar { grid-area: 4 / 1; }
+    &:has(> .death-panel, > .team-max-level-panel, > .team-last-result) .ascent-controls-hint { display: none; }
+    @media(min-width: 1000px) {
+      > :is(.death-panel,.team-max-level-panel,.team-last-result) {
+        grid-area: 2 / 2 / -1 / 3; margin: 12px 0 0; min-width: 0;
+      }
+      > .training-ascent.is-challenge-stage {
+        grid-area: 1 / 2 / -1 / 3; min-width: 0; margin: 0;
+        overflow: hidden auto;
+        .ascent-track { container-type: inline-size; }
+        &[data-goal="6"] .ascent-rank-name { font-size: clamp(9px,2.1cqw,16px); }
+        &[data-goal="6"] .ascent-rank:last-child {
+          .ascent-rank-name { justify-self: end; margin-right: 4px; }
+        }
+        @media(max-width: 1150px) {
+          .ascent-utilities .team-reward-option > i { display: none; }
+          .ascent-utilities .ascent-actions { gap: 8px; }
+        }
+      }
+    }
+  }
+  @media(max-width: 999px) {
+    height: auto;
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto auto clamp(176px,47vw,285px) auto auto auto;
+    > .has-team-camp {
+      > .training-ascent:not(.is-challenge-stage) {
+        .ascent-eyebrow { display: none; }
+        .ascent-utilities { margin-top: 0; padding-block: 4px; min-height: 38px; }
+        @media(min-width: 700px) {
+          .ascent-heading, .ascent-heading:has(> .ascent-guest-sign-in) {
+            display: flex; gap: 16px; align-items: center; justify-content: space-between;
+            h2 { font-size: clamp(30px,4.2vw,41px); }
+            .ascent-objective { margin-right: auto; }
+          }
+        }
+      }
+      .camp-opponent-heading { grid-area: 5 / 1; }
+      .team-targets { grid-area: 6 / 1; margin: 0; }
+      .training-target { scroll-margin-block: 10px; }
+      > :is(.death-panel,.team-max-level-panel,.team-last-result) { grid-area: 5 / 1; margin: 12px 0 0; }
+      > .death-panel + .team-last-result { grid-row: 6; }
+    }
+    #training-party { grid-area: 1 / 1 / 5 / 2; }
+    .camp-heading { height: 30px; }
+  }
+  // The three native tabs are the full, painted selection areas. The canvas
+  // and the tablist share column boundaries even during a hero change.
+  #hero-team-tabs {
+    grid-area: 3 / 1; position: static; z-index: 2;
+    height: auto; min-height: 0; visibility: visible; background: none;
+    .team-hero-selector {
+      container-type: size;
+      grid-template-columns: var(--party-slots);
+      grid-template-rows: minmax(0,1fr); gap: 0;
+      @media(prefers-reduced-motion: no-preference) {
+        transition: grid-template-columns .28s cubic-bezier(.23,.75,.27,1);
+      }
+      border: 1px solid #e7bd7466; border-bottom: none;
+      background: linear-gradient(0deg,#080f1ff0,transparent 36%);
+      .skill-guidance-arrow { bottom: 24%; left: 50% !important; }
+      @for $i from 1 through 3 {
+        [data-guide-slot="#{$i}"] { grid-column: $i; }
+      }
+    }
+    .team-hero-selector button {
+      --slant: min(4.8cqw,8.7cqh);
+      --l: var(--slant);
+      --r: var(--slant);
+      &:first-of-type { --l: 0px; }
+      &:last-of-type { --r: 0px; }
+      margin-inline: calc(-1 * var(--l)) calc(-1 * var(--r));
+      min-height: 0; border: 0; border-bottom: 2px solid #5a5962;
+      border-radius: 0; box-shadow: none; background: none;
+      clip-path: polygon(calc(2 * var(--l)) 0,100% 0,calc(100% - 2 * var(--r)) 100%,0 100%);
+      text-align: center; text-shadow: 0 2px 5px #060817;
+      > img {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        margin: 0; opacity: .46; mask-image: linear-gradient(#000 60%,transparent);
+      }
+      .team-tab-hotkey {
+        display: grid; place-items: center;
+        inset: 12px auto auto calc(2 * var(--l) + 11px); transform: none;
+        padding: 0; width: 28px; height: 28px; font-size: 14px; font-weight: 900;
+        background: #060e1bd1; border: 1px solid #ccc2a496; color: #ede5d3;
+      }
+      > span {
+        inset: auto calc(2 * var(--r)) 0 0; height: auto; align-items: center; justify-content: flex-end;
+        padding: 0 5px clamp(11px,1.8svh,22px); background: transparent; gap: 3px;
+      }
+      strong, &:has(.team-tab-skill-points) strong {
+        font: 400 clamp(16px,2.8cqw,34px)/1.03 var(--fl-display);
+        text-transform: uppercase; color: #d3dfeb; transform: skew(-4deg);
+        letter-spacing: .025em; overflow: visible; white-space: normal;
+        max-width: 99%; text-wrap: balance;
+      }
+      small { font-size: clamp(11px,.85vw,16px); font-weight: 800; }
+      .team-tab-skill-points { top: 13px; right: 9px; transform: none; }
+      &[data-dead=true] {
+        > img { filter: grayscale(1); }
+        strong { color: #ffccbf; }
+        small { color: #ffafa0; white-space: normal; }
+      }
+      &[aria-selected=true] {
+        border-bottom-color: #ffdc8d;
+        background: linear-gradient(0deg,#ffb54733,transparent 18%);
+        > img { opacity: 1; }
+        .team-tab-hotkey { background: #ffda89; border-color: #fff1af; color: #231324; text-shadow: none; }
+        strong {
+          font-size: clamp(29px,min(7.4cqw,6.8svh),80px);
+          color: #fff3d5; text-shadow: -.035em .046em #78432f,0 3px 10px #020410;
+        }
+        .team-tab-role {
+          display: block; font-weight: 900; color: #ffda97;
+          font-size: clamp(10px,.84vw,15px); text-transform: uppercase; letter-spacing: .18em;
+        }
+        small, .team-tab-skill-points { display: none; }
+        &::after {
+          content: ''; position: absolute; inset: auto 0 0; height: 12px;
+          background: radial-gradient(ellipse at 50% 100%,#ffda88a6,transparent 67%);
+        }
+      }
+      @media(max-width: 767px) {
+        .team-tab-hotkey { display: none; }
+        .team-tab-skill-points { right: 6px; top: 7px; }
+        > span { padding: 0 2px 9px; }
+        strong, &:has(.team-tab-skill-points) strong { font-size: clamp(10px,3.38cqw,19px); }
+        &[aria-selected=true] strong { font-size: clamp(24px,8.2cqw,45px); }
+        &[aria-selected=true] .team-tab-role { font-size: 10px; }
+      }
+      &:not([aria-selected=true]):hover { background: #addcff17; }
+      &:focus-visible {
+        outline: 2px solid white; outline-offset: -4px;
+        .team-tab-hotkey { box-shadow: 0 0 0 2px #142234, 0 0 0 4px white; }
+      }
+    }
+  }
+  #training-party.is-rendered ~ #hero-team-tabs .team-hero-selector button > img { display: none; }
+
+  // One line of vitals over the two things that can be changed. Keep
+  // order editing, skill upgrades and the six-slot bag on the same grid.
+  .has-team-camp .hero-bar {
+    position: relative; inset: auto; display: block; height: auto; min-width: 0; z-index: 1;
+    padding: 0; border: 1px solid #e4c07d50; border-top: 0; box-shadow: none;
+    background: linear-gradient(108deg,#151d2e,#0c1423 54%,#161f2d) !important;
+    > .container-fluid { container: team-loadout / inline-size; padding: 0; max-width: none; }
+    .hero-hud-row {
+      --inset: clamp(11px,2cqw,22px);
+      --space: clamp(5px,1cqw,11px);
+      --title: clamp(31px,3.7cqw,40px);
+      --vitals: clamp(42px,min(6.5cqw,6.1svh),58px);
+      --tiles: clamp(72px,min(12.3cqw,13.2svh),133px);
+      display: grid; align-items: center; padding: var(--space) var(--inset) calc(var(--space) * 1.35);
+      grid-template-columns: calc(var(--vitals) * 1.55) minmax(0,1fr) minmax(0,45%);
+      gap: var(--space) var(--inset); margin: 0 auto; max-width: 1140px;
+      > div { padding: 0; margin: 0; width: auto; max-width: none; min-width: 0; }
+      > div > .row, .hud-progress .row { margin: 0; }
+      > div .col { padding-inline: 0; }
+    }
+    .hud-small-shop, .hud-identity .hero-name { display: none !important; }
+    .hud-identity {
+      .avatar-container { height: var(--vitals); width: 100%; overflow: hidden; }
+      .avatar {
+        width: 100%; height: 100%; object-fit: cover; border: 0;
+        margin: 0; object-position: center 33%; box-shadow: none;
+      }
+    }
+    .hud-progress {
+      grid-column: 2 / -1;
+      > .flex-column {
+        display: grid; grid-template-columns: minmax(0,1fr) max(160px,32%);
+        gap: var(--inset); align-items: center;
+      }
+      .hud-experience {
+        --track: clamp(8px,1.15cqw,12px);
+        --light: #a1efff;
+        --start: #2172c2;
+        --end: #62dfff;
+        display: flex; gap: 3px; align-items: center; justify-content: space-between;
+        position: relative; border: 0; border-radius: 0; box-shadow: none; overflow: visible;
+        padding: 0 0 calc(var(--track) + 3px); height: var(--vitals);
+        background: none;
+        &.hud-experience-max { --light: #ffe3a2; --start: #cf843a; --end: #ffe393; }
+        &::before, .hud-experience-fill {
+          content: ''; position: absolute; inset: auto 0 0; height: var(--track);
+          transform: skewX(-18deg);
+          border: 1px solid #88aed04d;
+          background: linear-gradient(#0b1828,#233750);
+        }
+        .hud-experience-fill {
+          border: 0; z-index: 0;
+          background: linear-gradient(90deg,var(--start),var(--end));
+          box-shadow: inset -2px 1px var(--light), 0 0 9px #74dfff42;
+          overflow: hidden;
+          @media(prefers-reduced-motion: no-preference) {
+            &::after {
+              content: ''; position: absolute; inset: 0;
+              background: linear-gradient(90deg,transparent,#ffffff6b,transparent);
+              animation: team-xp-glint 7s ease-in-out infinite;
+            }
+          }
+        }
+      }
+      .hud-level {
+        font: 400 clamp(19px,2.65cqw,30px)/1 var(--fl-display);
+        color: #fff1d4; letter-spacing: .05em; text-transform: uppercase;
+      }
+      .hud-level strong { font: inherit; font-size: 1.21em; margin-left: 2px; color: #ffda96; }
+      .hud-experience-value { font-size: clamp(14px,2.04cqw,22px); white-space: nowrap; color: var(--light); }
+      .stats-group { display: grid; grid-template-columns: repeat(3,1fr); width: 100%; }
+      :is(#current-hero-stats, .hud-current-stats) .game-stat {
+        font-size: clamp(12px,5.65cqw,16px); gap: 2.4cqw; padding: 1px 0; color: #ccdaea;
+        i { font-size: .92em; margin: 0 !important; }
+        &:nth-child(3n) { border-right: 0; }
+      }
+    }
+    .loadout-label {
+      display: flex; align-items: center; gap: 10px; flex: 1; color: #ffda9a;
+      font: 900 clamp(11px,1.45cqw,16px)/1 'Nunito',sans-serif;
+      letter-spacing: .16em; text-transform: uppercase;
+      &::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg,#ffcc7970,#ffc87618); }
+    }
+    .hud-build {
+      grid-column: 1 / 3; display: flex !important; flex-direction: column-reverse;
+      gap: var(--space); padding-right: var(--space);
+      border-right: 1px solid #92a9cf33;
+      .hud-build-actions {
+        margin-top: 0 !important;
+        .col { height: var(--title); gap: var(--space); justify-content: space-between; }
+      }
+      .hud-skill-points {
+        font-size: clamp(12px,1.53cqw,16px); margin: 0; gap: 5px;
+        strong { font-size: 1em; padding: 1px 5px; }
+      }
+      .skills-container { gap: var(--space); max-width: none; height: var(--tiles); }
+      .skill-img { width: 100%; height: calc(var(--tiles) - 14px); border-radius: 4px; }
+      .skill-levels { height: 9px; margin-top: 5px; align-items: center; gap: clamp(2px,.46cqw,5px); }
+      .skill-levels i { font-size: clamp(6px,.92cqw,10px); }
+      .hud-upgrade-plus { width: clamp(19px,3cqw,29px); height: auto; aspect-ratio: 1; font-size: clamp(17px,2.75cqw,25px); top: -4px; right: -2px; }
+    }
+    .editing {
+      :is(.item-container,.skill-container) .form-group {
+        position: absolute; inset: auto 0 0; margin: 0;
+        display: grid; justify-items: center;
+      }
+      .custom-select {
+        display: block; padding: 0 12px 0 4px; height: clamp(27px,3.7cqw,36px);
+        width: min(100%,54px); border: 1px solid #ffda95; border-radius: 3px;
+        font: 900 16px/1.1 'Nunito',sans-serif; text-align: center; cursor: pointer;
+        color: #fff2c7; background-color: #10182a; background-position: right 5px center;
+        color-scheme: dark; box-shadow: 0 2px 5px #000a;
+        &:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+      }
+      .item-container .form-group {
+        left: auto; bottom: -1px; right: -1px;
+        .custom-select {
+          width: clamp(29px,4cqw,40px); height: clamp(23px,3cqw,30px);
+          padding: 0 10px 0 2px; font-size: 14px;
+          background-position: right 3px center; background-size: 6px 9px;
+        }
+      }
+    }
+    .hud-inventory {
+      display: block !important; border: 0; padding-left: 0 !important;
+      .col {
+        display: grid; gap: var(--space);
+        grid-template-columns: minmax(0,2.25fr) minmax(70px,1fr);
+        grid-template-rows: var(--title) repeat(2,calc((var(--tiles) - var(--space)) / 2));
+      }
+      h3 {
+        display: contents;
+        .loadout-label { grid-area: 1 / 1; }
+        .text-warning { grid-area: 1 / 2; font-size: clamp(14px,2.05cqw,23px); margin: 0 !important; align-self: center; }
+        .toggle-shop, .team-auto-buy {
+          display: flex; gap: 6px; align-items: center; justify-content: center;
+          margin: 0; font-size: clamp(12px,1.7cqw,19px); font-weight: 900; padding: 0;
+          border-radius: 3px; letter-spacing: .04em;
+        }
+        .toggle-shop { grid-area: 2 / 2; color: #ffda96; background: #55381d66; }
+        .team-auto-buy { grid-area: 3 / 2; }
+        .hud-shop-hotkey { position: static; font-size: .78em; }
+      }
+      .inventory {
+        grid-area: 2 / 1 / -1 / 2; height: 100%; max-width: none; margin: 0;
+        grid-template-rows: repeat(2,minmax(0,1fr)); gap: var(--space);
+      }
+      .item-container { min-height: 0; min-width: 0; }
+      .item-img { display: block; height: 100%; width: 100%; }
+    }
+    // The in-flow bar has room for the whole build even on a phone.
+    @media(max-width: 767px) {
+      .mobile-row, .hud-skill-hotkey { display: none !important; }
+      .hud-identity, .hud-progress, .hud-progress .flex-column > .row { display: block !important; }
+      .hud-inventory .inventory { grid-template-columns: repeat(3,minmax(0,1fr)); }
+      .hud-inventory h3 .team-auto-buy { min-height: 0; }
+      .hero-hud-row { --title: 36px; }
+    }
+    @container team-loadout (max-width: 508px) {
+      .hero-hud-row {
+        --inset: 9px; --space: 7px; --title: 35px; --tiles: clamp(73px,22cqw,106px);
+        display: grid; grid-template-columns: minmax(0,1fr);
+      }
+      .hud-identity { display: none !important; }
+      .hud-progress {
+        grid-column: 1;
+        > .flex-column { grid-template-columns: 1fr; gap: 4px; }
+        .hud-experience { height: 37px; }
+        .hud-level { font-size: 19px; }
+        .hud-experience-value { font-size: 15px; }
+        .hud-current-stats .stats-group { grid-template-columns: repeat(6,1fr); }
+        :is(#current-hero-stats, .hud-current-stats) .game-stat {
+          font-size: clamp(11px,3.5cqw,14px); gap: 1cqw; padding-block: 3px;
+        }
+      }
+      .hud-build { grid-column: 1; padding: 0; border: 0; }
+      .hud-inventory {
+        .col {
+          grid-template-columns: 1fr auto minmax(60px,19%) minmax(60px,19%);
+          grid-template-rows: var(--title) clamp(39px,11.5cqw,54px);
+        }
+        h3 .toggle-shop { grid-area: 1 / 3; }
+        h3 .team-auto-buy { grid-area: 1 / 4; }
+        .inventory {
+          grid-area: 2 / 1 / 3 / -1; grid-template-columns: repeat(6,minmax(0,1fr));
+          grid-template-rows: minmax(0,1fr); gap: 4px;
+        }
+      }
+    }
+  }
+
+  // The shop takes the top row. Both portraits and loadout sit below it,
+  // so the shelves resize with the build instead of hiding behind it.
+  &.is-shopping {
+    position: fixed; inset: 0; z-index: 990; margin: 0; padding: 0;
+    height: 100dvh; min-height: 0; width: 100%; max-width: none;
+    grid-template-columns: minmax(0,2fr) minmax(522px,3fr);
+    grid-template-rows: minmax(0,1fr) auto; gap: 0;
+    background: #0c1320;
+    #training-party, #hero-team-tabs { grid-area: 2 / 1 / 3 / 2; inset: 0; }
+    #training-party::after { background: linear-gradient(transparent 55%,#03081885); }
+    #hero-team-tabs .team-hero-selector {
+      border-color: #daab61a1;
+      button {
+        > span { padding-bottom: 8px; gap: 2px; }
+        .team-tab-hotkey { top: 7px; left: calc(2 * var(--l) + 6px); width: 22px; height: 22px; font-size: 12px; }
+        .team-tab-skill-points { top: 7px; right: 5px; min-width: 22px; font-size: 11px; padding: 3px; }
+        strong, &:has(.team-tab-skill-points) strong { font-size: clamp(11px,3.2cqw,21px); }
+        &[aria-selected=true] strong { font-size: clamp(19px,min(6.1cqw,17cqh),44px); }
+        .team-tab-role { display: none; }
+      }
+    }
+    > .has-team-camp {
+      > :not(.hero-bar) { display: none !important; }
+      > .hero-bar {
+        display: grid; grid-area: 1 / 1 / -1 / -1;
+        grid-template-rows: subgrid; grid-template-columns: subgrid;
+        background: transparent !important; border: 0; z-index: auto;
+        > .container-fluid {
+          grid-area: 2 / 2; min-width: 0; border-top: 1px solid #dbac6e96;
+          background: linear-gradient(115deg,#202737,#0e1624 55%,#161d2c);
+        }
+        .hero-hud-row {
+          --tiles: clamp(72px,min(11.75cqw,11.4svh),123px);
+          --vitals: clamp(42px,5.4svh,52px);
+          --title: clamp(29px,3.6svh,36px);
+          --space: clamp(5px,.84cqw,9px);
+        }
+        .toggle-shop.active-shop { background: var(--fl-gold); text-transform: uppercase; }
+        .shop-modal {
+          grid-area: 1 / 1 / 2 / -1; position: relative; inset: auto;
+          width: 100%; height: 100%; min-width: 0; min-height: 0;
+        }
+      }
+    }
+    @media(max-width: 919px) {
+      grid-template-columns: minmax(0,1fr);
+      grid-template-rows: minmax(0,1fr) clamp(72px,11svh,100px) auto;
+      #hero-team-tabs .team-hero-selector button {
+        > span { padding-bottom: 4px; }
+        small, .team-tab-hotkey { display: none; }
+        strong, &:has(.team-tab-skill-points) strong { font-size: clamp(10px,3.1cqw,16px); }
+        &[aria-selected=true] strong { font-size: clamp(15px,min(5.7cqw,22cqh),23px); }
+      }
+      > .has-team-camp > .hero-bar {
+        > .container-fluid { grid-area: 3 / 1; }
+        form { max-height: 50dvh; overflow: auto; scrollbar-width: thin; }
+        .mobile-row {
+          display: flex !important; flex-wrap: nowrap; align-items: center; margin: 0;
+          padding: 6px 8px; gap: 5px;
+          > :not(.mobile-nav-buttons,.mobile-shop-actions) { display: none; }
+          .mobile-shop-actions, .mobile-nav-buttons { flex: 0 0 auto; width: auto; max-width: none; }
+          .team-auto-buy, .btn {
+            display: flex; min-width: 62px; width: auto; margin: 0; padding: 4px 7px;
+            align-items: center; justify-content: center; min-height: 35px; font-size: 12px;
+          }
+          .mobile-nav-buttons .btn {
+            min-width: 66px; padding: 4px 9px !important; gap: 5px;
+            clip-path: polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%);
+            border: 0; border-radius: 0 !important; animation: none;
+            background: var(--fl-gold) !important; color: #281508 !important;
+            font: 400 16px/1 var(--fl-display); letter-spacing: .05em; text-transform: uppercase;
+            @media(max-width: 508px) { padding-inline: 5px !important; font-size: 14px; }
+            i { display: none; }
+            &::after {
+              content: ''; width: 6px; height: 6px; transform: translateY(1px) rotate(45deg);
+              border-top: 2px solid; border-left: 2px solid;
+            }
+            &[phx-click="show-navigation"] {
+              color: #ffe1a4 !important; background: linear-gradient(100deg,#584127,#31251f) !important;
+              &::after { transform: translateY(-2px) rotate(225deg); }
+            }
+            &:hover, &:focus-visible { background: #fff1ca !important; color: #281508 !important; }
+          }
+        }
+        form:has([phx-click="show-build"]) {
+          display: grid; grid-template-columns: minmax(0,1fr) auto;
+          .hero-hud-row {
+            width: 100%; display: block; padding: 6px 2px 6px 10px;
+            .hud-identity, .hud-build, .hud-inventory, .hud-progress .hud-current-stats { display: none !important; }
+            .hud-progress > .flex-column { grid-template-columns: minmax(0,1fr); }
+            .hud-experience { height: 35px; --track: 7px; }
+            .hud-level { font-size: clamp(15px,3.85cqw,20px); }
+            .hud-experience-value { font-size: clamp(11px,3.2cqw,15px); }
+          }
+        }
+        form:has([phx-click="show-navigation"]) {
+          position: relative;
+          .mobile-shop-actions { display: none; }
+          .mobile-row { justify-content: center; padding-top: 0; }
+          .mobile-nav-buttons { flex: 1; }
+          .btn { width: 100%; }
+          @media(max-width: 508px) {
+            .mobile-row { position: absolute; top: 5px; right: 0; }
+            .hud-experience { margin-right: 94px; }
+            .hud-level { font-size: 17px; }
+            .hud-experience-value { font-size: clamp(11px,3.5cqw,14px); }
+          }
+        }
+      }
+    }
+  }
+}
+
+@keyframes team-xp-glint {
+  0%, 64% { transform: translateX(-105%); }
+  92%, 100% { transform: translateX(105%); }
+}
+
+// A stack of short duels keeps skill icons large without giving each
+// opponent a full-height portrait that could be mistaken for a teammate.
+@media(min-width: 700px) {
+  .game-page #team-training-page .has-team-camp .team-targets {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: repeat(3,minmax(144px,1fr));
+    @media(max-width: 999px) { grid-template-rows: repeat(3,clamp(169px,22vw,210px)); }
+    height: auto; gap: clamp(7px,1.1svh,16px);
+    .training-target {
+      display: grid;
+      grid-template-columns: 31% minmax(0,1fr) 23%;
+      grid-template-rows: repeat(4,auto); align-content: center;
+      background-size: 48% auto; background-position: left center; background-repeat: no-repeat;
+      background-color: #0a1322; border-color: #62515c;
+      &::before { background: linear-gradient(105deg,transparent 10%,#101828 38%,#1b1622); }
+      &::after { border-image: linear-gradient(100deg,transparent,#c78272,transparent) 1; }
+      > * {
+        --skill: min(10.3cqw,33cqh,86px);
+        --item: min(6.8cqw,17cqh,59px);
+        --gap: clamp(3px,3cqh,10px);
+        --button: clamp(37px,23cqh,66px);
+      }
+      .rival-portrait {
+        inset: 0 63% 0 0;
+        clip-path: polygon(0 0,100% 0,82% 100%,0 100%);
+        &::after {
+          background: linear-gradient(90deg,transparent 62%,#101828 99%),
+            linear-gradient(0deg,#040814ce,transparent 32%);
+        }
+      }
+      .rival-heading {
+        inset: 0 auto 0 0; align-items: start; flex-direction: column;
+        padding: min(5cqh,14px) 0;
+        font-size: clamp(10px,1.78cqw,15px);
+      }
+      .rival-level { padding-left: 1.9cqw; font-size: .93em; }
+      .target-name {
+        grid-area: 1 / 2; text-align: left; margin: 0 0 var(--gap);
+        font-size: clamp(20px,min(5.2cqw,15cqh),44px); text-wrap: balance;
+      }
+      .rival-stats { grid-area: 2 / 2; gap: 4%; width: 96%; height: 16px; }
+      .rival-stats span { font-size: clamp(10px,1.92cqw,15px); gap: .5cqw; }
+      .rival-skills, .rival-gear {
+        width: 100%; margin: 0; gap: 1cqw; justify-content: flex-start;
+      }
+      .rival-skills { grid-area: 3 / 2; }
+      .rival-gear { grid-area: 4 / 2; margin-top: var(--gap); gap: .65cqw; }
+      .rival-rewards {
+        grid-area: 1 / 3 / 3 / 4; margin: 0 0 var(--gap);
+        flex-direction: column; align-items: center; gap: 0; height: auto;
+        span { font-size: clamp(12px,2.15cqw,19px); line-height: 1.36; }
+      }
+      .rival-action { grid-area: 3 / 3; width: 92%; margin: 0; }
+      .target-battle { font-size: clamp(17px,3.37cqw,31px); }
+      &.is-keyboard-selected, &:hover, &:focus-within {
+        border-color: #f6bc75;
+        &::before { background: linear-gradient(110deg,transparent 8%,#201e29 37%,#3d2024); }
+        &::after { border-image: linear-gradient(99deg,#ffad55,#ffdc91,transparent) 1; }
+      }
+      @container poster (max-width: 548px) {
+        .rival-stats .ui-icon { display: none; }
+        .target-battle .loading-text { gap: 4px; }
+      }
+    }
+  }
+}

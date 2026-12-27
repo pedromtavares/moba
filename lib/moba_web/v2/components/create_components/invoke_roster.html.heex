@@ -61,7 +61,7 @@
         aria-pressed={to_string(@selected_avatar.id == avatar.id)}
         aria-label={"Choose #{avatar.name}"}
       >
-        <img src={GH.image_url(avatar)} alt="" />
+        <img src={GH.training_portrait_url(avatar)} alt="" />
         <span>{avatar.name}</span>
         <span
           :if={Enum.any?(@current_player.hero_collection, &(&1["code"] == avatar.code))}

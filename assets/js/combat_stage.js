@@ -55,6 +55,7 @@ export default {
       entries.forEach(({target, contentRect}) => this.fitEffects(target, contentRect.width, contentRect.height));
     });
     this.el.querySelectorAll('[data-stage-effects]').forEach(row => this.effectObserver.observe(row));
+    this.formation = this.mountFormation?.(this.el.querySelector('#training-field'));
     this.reset(JSON.parse(this.el.dataset.scene));
   },
 
@@ -75,6 +76,7 @@ export default {
   disconnected() { this.cancel(); this.settle(); },
   reconnected() { this.trainingFrame = null; this.trainingReady(); },
   destroyed() {
+    this.formation?.destroy();
     this.cancel();
     this.effectObserver.disconnect();
     clearInterval(this.turnClockInterval);
@@ -160,6 +162,7 @@ export default {
   },
 
   cancel() {
+    this.formation?.stop?.();
     if (this.logScrollFrame) cancelAnimationFrame(this.logScrollFrame);
     this.epoch++;
     this.pendingTrainingFrame = null;
@@ -290,6 +293,8 @@ export default {
     this.el.dataset.presenting = 'false';
     this.el.dataset.next = this.scene.finished ? '' : this.scene.next;
     this.setUnits(this.scene.units);
+    this.formation?.show(this.scene.units, {victory: this.scene.finished && this.scene.winner === 'left'});
+    this.formation?.lineups?.(this.scene);
     this.el.querySelector('[data-stage-status]').textContent = this.scene.status;
     this.el.querySelector('[data-stage-context]').textContent = this.scene.context;
     this.el.querySelector('[data-stage-initiated]').textContent = `Started by ${this.scene.initiator}`;
@@ -339,7 +344,8 @@ export default {
     toggles.forEach(toggle => {
       toggle.disabled = this.scene.events.length === 0;
       toggle.setAttribute('aria-expanded', String(expanded));
-      toggle.setAttribute('aria-label', `${label} (${this.scene.events.length} turns)`);
+      const turns = this.scene.events.length;
+      toggle.setAttribute('aria-label', `${label} (${turns} ${turns === 1 ? 'turn' : 'turns'})`);
       toggle.querySelector('[data-stage-log-label]').textContent = label;
       toggle.querySelector('[data-stage-log-count]').textContent = this.scene.events.length;
     });
@@ -449,6 +455,12 @@ export default {
     this.busy = true;
     const epoch = this.epoch;
     this.el.dataset.presenting = 'true';
+    if (this.scene.finished) {
+      // Put both paintings back for replay, including the still frames
+      // used when the player has requested reduced motion.
+      this.formation?.show(this.scene.units);
+      this.formation?.lineups?.(this.scene, true);
+    }
     this.el.querySelector('[data-stage-result]').hidden = true;
     this.el.querySelector('[data-stage-status]').textContent = 'Resolving…';
     this.el.querySelector('#battle-ready').hidden = true;
@@ -469,15 +481,29 @@ export default {
     this.el.dataset.direction = event.actor;
     this.el.dataset.kind = event.kind;
     if (this.motion.matches || document.hidden) {
+      // Reduced motion jumps to the result. Sound only the last hit when
+      // multiple turns arrive together, e.g. replay or reconnect.
+      if (this.motion.matches && !this.queue?.length) this.formation?.play(event, speedDurations[this.speed]);
       Object.entries(event.after).forEach(([side, unit]) => this.setVitals(side, unit));
       return;
     }
+    // Snapshot the tempo for both halves of a turn. Instant still cancels.
+    const tempo = this.formation ? speedDurations[this.speed] : undefined;
+    const timeline = this.formation?.play(event, tempo);
     Object.entries(event.before).forEach(([side, unit]) => this.setVitals(side, unit));
+    if (timeline) {
+      await this.wait(timeline.contact, tempo);
+      if (epoch !== this.epoch) return;
+      Object.entries(event.after).forEach(([side, unit]) => this.setVitals(side, unit));
+      this.refreshTooltips();
+      await this.wait(timeline.recovery, tempo);
+      return;
+    }
     const actor = this.el.querySelector(`[data-side="${event.actor}"] .stage-art`);
     const target = this.el.querySelector(`[data-side="${event.target}"]`);
     const sign = event.actor === 'left' ? 1 : -1;
     this.animate(this.el.querySelector(`[data-action-side="${event.actor}"] .stage-ability-ring`), [{transform:'scale(.85)', boxShadow:'0 0 0 #eac78b00'}, {offset:.35, transform:'scale(1.12)', boxShadow:'0 0 45px #eac78b66'}, {transform:'scale(1)', boxShadow:'0 0 0 #eac78b00'}], 500);
-    if (!['Stunned', 'Charging'].includes(event.flag)) {
+    if (!this.formation?.ready && !['Stunned', 'Charging'].includes(event.flag)) {
       this.animate(actor, [{filter:'brightness(1)', transform:'scale(1.02)'}, {filter:'brightness(1.35)', transform:`scale(1.045) translateX(${sign * 6}px)`}, {filter:'brightness(1)', transform:'scale(1.02)'}], 440);
       const bolt = document.createElement('img');
       bolt.className = `stage-projectile ${event.kind}`;
@@ -485,16 +511,17 @@ export default {
       this.el.querySelector('.stage-vfx').append(bolt);
       this.animate(bolt, [{left:event.actor === 'left' ? '29%' : '71%', opacity:0, transform:'translate(-50%, -50%) scale(.3) rotate(-20deg)'}, {offset:.25, opacity:1}, {left:event.target === 'left' ? '24%' : '76%', opacity:1, transform:'translate(-50%, -50%) scale(1.2) rotate(15deg)'}], 280).then(() => bolt.remove());
     }
-    await this.wait(275);
+    await this.wait(275, tempo);
     if (epoch !== this.epoch) return;
-    if (!['Stunned','Charging','Evaded','Miss'].includes(event.flag)) {
+    if (!this.formation?.ready && !['Stunned','Charging','Evaded','Miss'].includes(event.flag)) {
       this.animate(target.querySelector('.stage-art'), [{filter:'brightness(1)'}, {filter:'brightness(1.9) sepia(.25)', transform:`scale(1.02) translateX(${-sign * 7}px)`}, {filter:'brightness(1)', transform:'scale(1.02)'}], 300);
       const flash = document.createElement('span');
       flash.className = `stage-impact ${event.target}`;
       this.el.querySelector('.stage-vfx').append(flash);
       this.animate(flash, [{opacity:0, transform:'scale(.3)'}, {offset:.2, opacity:.8}, {opacity:0, transform:'scale(2)'}], 380).then(() => flash.remove());
     } else if (event.flag === 'Evaded') {
-      this.evade(event.target);
+      if (this.formation?.ready) this.float(event.target, 'EVADED', 'evade');
+      else this.evade(event.target);
     }
     Object.entries(event.after).forEach(([side, unit]) => {
       const change = number(unit.hp - event.before[side].hp);
@@ -507,7 +534,7 @@ export default {
     });
     this.refreshTooltips();
     if (event.flag && event.flag !== 'Evaded') this.float(['Stunned', 'Charging'].includes(event.flag) ? event.actor : event.target, event.flag.toUpperCase(), 'status');
-    await this.wait(410);
+    await this.wait(410, tempo);
   },
 
   evade(side) {
@@ -544,10 +571,10 @@ export default {
     return animation.finished.catch(() => {}).finally(() => this.animations.delete(animation));
   },
 
-  wait(duration) {
+  wait(duration, tempo = speedDurations[this.speed] ?? 2) {
     if (this.speed === 'instant') return Promise.resolve();
     return new Promise(resolve => {
-      const timer = setTimeout(() => { this.waits.delete(timer); resolve(); }, duration * (speedDurations[this.speed] ?? 2));
+      const timer = setTimeout(() => { this.waits.delete(timer); resolve(); }, duration * tempo);
       this.waits.set(timer, resolve);
     });
   }

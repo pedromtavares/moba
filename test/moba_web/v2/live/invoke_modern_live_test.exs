@@ -11,6 +11,9 @@ defmodule MobaWeb.V2.InvokeModernLiveTest do
   test "creation loads all choices for browser-only selection", %{conn: conn} do
     {:ok, view, _} = live(conn, "/new/solo")
     assert has_element?(view, "#invoke-modern[phx-update=ignore][data-creation]")
+    assert has_element?(view, "#summoning-circle[data-mode=draft]")
+    assert has_element?(view, "#invoke-preview[aria-haspopup=dialog][type=button]")
+    assert has_element?(view, "#invoke-stats-toggle[aria-expanded=false][aria-controls] + .invoke-details")
     assert has_element?(view, "#invoke-hero-name", "Juggernaut")
     assert has_element?(view, "#invoke-filter-all[data-invoke-action=filter]")
     assert has_element?(view, ".invoke-role", "Carry")
@@ -20,6 +23,7 @@ defmodule MobaWeb.V2.InvokeModernLiveTest do
 
     for avatar <- Game.list_creation_avatars([]) do
       assert has_element?(view, "#pick-avatar-#{avatar.id}[data-invoke-action=avatar]")
+      assert has_element?(view, "#pick-avatar-#{avatar.id} img[src='/images/formation/art/#{avatar.code}.png']")
     end
 
     for skill <- Game.list_creation_skills(1) do
@@ -104,6 +108,11 @@ defmodule MobaWeb.V2.InvokeModernLiveTest do
     assert has_element?(view, "h2#invoke-hero-name", "Juggernaut")
     assert has_element?(view, "[data-invoke-description]", "gamble on an even bigger finishing blow")
     assert has_element?(view, ".invoke-signature strong", "Omnislash")
+    assert has_element?(view, ~S(#invoke-preview[aria-label="Preview Omnislash"]))
+    assert has_element?(view, "dialog#invoke-screen #invoke-screen-close[type=button]", "Back to draft")
+    assert has_element?(view, "dialog#invoke-screen #invoke-closeup[type=button][aria-pressed=false]", "Close-up")
+    assert has_element?(view, "#invoke-screen [data-preview-summary]")
+    refute has_element?(view, "#invoke-screen [phx-click], #invoke-screen [type=submit]")
     assert has_element?(view, ".invoke-signature [data-ultimate-summary]", "chance for maximum damage")
     refute has_element?(view, ".invoke-role, #randomize-button, .team-draft-name img")
 

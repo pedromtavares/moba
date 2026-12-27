@@ -20,6 +20,14 @@ export function initTrainingControls(requestFullscreen = () => {}) {
     selected = card?.id || null;
     document.querySelectorAll('.game-page .training-target')
       .forEach(target => target.classList.toggle('is-keyboard-selected', target === card));
+    document.querySelectorAll('#opponent-roster button')
+      .forEach(button => button.setAttribute('aria-pressed', String(button.getAttribute('aria-controls') === selected)));
+  }
+
+  function reveal(card) {
+    select(card);
+    card.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    card.querySelector('.target-battle[phx-click="battle"]').focus({preventScroll: true});
   }
 
   function refresh() {
@@ -37,17 +45,46 @@ export function initTrainingControls(requestFullscreen = () => {}) {
     button.click();
   }
 
+  document.addEventListener('focusin', event => {
+    const card = event.target.closest('.game-page .training-target');
+    if (card && card.id !== selected && cards().includes(card)) select(card);
+  });
+
   document.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const scout = event.target.closest('#opponent-roster button');
+    if (scout) {
+      const rival = cards().find(card => card.id === scout.getAttribute('aria-controls'));
+      if (rival) reveal(rival);
+      return;
+    }
     const card = event.target.closest('.game-page .training-target');
     if (!card || !visible(hud())) return;
     const list = refresh();
     if (!list.includes(card)) return;
     select(card);
-    if (event.target.closest('button, a, input, select, textarea') || window.getSelection()?.toString()) return;
+    // A tap on a build or reward opens its tooltip without spending a turn.
+    if (event.target.closest('button, a, input, select, textarea, [data-toggle="tooltip"]') || window.getSelection()?.toString()) return;
     event.preventDefault();
     battle(card.querySelector('.target-battle[phx-click="battle"]'));
   });
+
+  // A wheel or swipe can move the selected poster out of view. Space should
+  // always act on an opponent the player can see.
+  document.addEventListener('scrollend', event => {
+    if (event.target.id !== 'solo-targets') return;
+    const {top, bottom} = event.target.getBoundingClientRect();
+    const row = cards().filter(card => {
+      const box = card.getBoundingClientRect();
+      const center = (box.top + box.bottom) / 2;
+      return center >= top && center <= bottom;
+    });
+    if (!row.length || row.some(card => card.id === selected)) return;
+    select(row[0]);
+    if (document.activeElement?.matches('.target-battle')) {
+      row[0].querySelector('.target-battle').focus({preventScroll: true});
+    }
+  }, true);
 
   document.addEventListener('keydown', event => {
     const key = event.key.toLowerCase();
@@ -71,12 +108,11 @@ export function initTrainingControls(requestFullscreen = () => {}) {
       if (!list.length) return;
       const index = list.findIndex(card => card.id === selected);
       const direction = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1;
-      select(list[(index + direction + list.length) % list.length]);
-      list.find(card => card.id === selected).querySelector('.target-battle[phx-click="battle"]').focus({preventScroll: true});
+      reveal(list[(index + direction + list.length) % list.length]);
       event.preventDefault();
       return;
     } else if (event.code === 'Space') {
-      if (event.target.closest('button, a, summary, [role="button"]')) return;
+      if (event.target.closest('button, a, summary, [role="button"], [data-toggle="tooltip"]')) return;
       const skillGuide = Array.from(document.querySelectorAll('.training .league-skill-warning')).find(available);
       if (skillGuide) {
         event.preventDefault();
@@ -93,6 +129,9 @@ export function initTrainingControls(requestFullscreen = () => {}) {
     }
     if (!available(control)) return;
     event.preventDefault();
+    // A number key can select a different hero while a portrait has focus.
+    // Keep the keyboard outline on the same hero as the visible loadout.
+    if (switchingHero && event.target.closest('#team-hero-selector')) control.focus({preventScroll: true});
     control.click();
   });
 

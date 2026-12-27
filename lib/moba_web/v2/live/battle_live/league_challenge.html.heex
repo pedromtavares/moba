@@ -12,35 +12,14 @@ next_battle? = won? && !promoted? && @battle.attacker.league_step != 0 %>
   aria-labelledby="league-result-title"
   data-result={if won?, do: "victory", else: "defeat"}
   data-league={if promoted?, do: @snapshot.league_tier}
-  style={
-    cond do
-      promoted? -> "--promotion-scene: url(/images/tutorial/arena-of-ascension.jpg)"
-      stage_victory? -> "--victory-scene: url(/images/tutorial/arena-of-ascension.jpg)"
-      true -> nil
-    end
-  }
 >
+  <.promotion_crest :if={promoted?} tier={@snapshot.league_tier} />
   <img :if={!won?} class="league-defeat-art" src={GH.background_url(@battle.defender)} alt="" aria-hidden="true" />
   <div class="league-outcome-heading">
     <div :if={!won?} class="league-defeat-emblem" aria-hidden="true">
       <img src={"/images/league/#{challenge_tier}.png"} alt="" />
     </div>
-    <div :if={stage_victory?} class="league-victory-seal" aria-hidden="true">
-      <.icon name="game-trophy" />
-    </div>
-    <div :if={promoted?} class="league-promotion-ranks" aria-label="League promotion">
-      <img
-        class="league-previous-rank"
-        src={"/images/league/#{challenge_tier}.png"}
-        alt={Moba.leagues()[challenge_tier]}
-      />
-      <span aria-hidden="true">→</span>
-      <img
-        id="league-promoted-emblem"
-        src={"/images/league/#{@snapshot.league_tier}.png"}
-        alt={Moba.leagues()[@snapshot.league_tier]}
-      />
-    </div>
+    <.victory_crest :if={stage_victory?} />
     <div class="league-outcome-copy">
       <p class="league-outcome-eyebrow">
         {if promoted?, do: "League Challenge · Complete", else: "#{Moba.leagues()[challenge_tier]} · League Challenge"}
@@ -48,7 +27,7 @@ next_battle? = won? && !promoted? && @battle.attacker.league_step != 0 %>
       <h3 id="league-result-title">
         <%= cond do %>
           <% promoted? -> %>
-            Promoted to <span class="league-promotion-name">{Moba.leagues()[@snapshot.league_tier]}</span>
+            <span class="sr-only">Promoted to </span><span class="league-promotion-name">{Moba.leagues()[@snapshot.league_tier]}</span>
           <% won? -> %>
             Victory
           <% Game.master_league?(@snapshot) -> %>
@@ -57,7 +36,9 @@ next_battle? = won? && !promoted? && @battle.attacker.league_step != 0 %>
             Challenge lost
         <% end %>
       </h3>
-      <p :if={stage_victory?} class="league-stage-cleared">Battle {completed} cleared</p>
+      <p :if={stage_victory?} class="league-stage-cleared">
+        Battle {completed} cleared · {@battle.defender.name} defeated
+      </p>
       <p :if={!stage_victory?} class="league-outcome-description">
         <%= cond do %>
           <% promoted? && @snapshot.league_tier == Moba.max_league_tier() -> %>
@@ -143,12 +124,12 @@ next_battle? = won? && !promoted? && @battle.attacker.league_step != 0 %>
     <% end %>
   </ol>
   <div :if={promoted?} id="league-promotion-rewards" class="league-promotion-rewards">
-    <span class="league-rewards-label"><.icon name="game-trophy" /> Promotion rewards</span>
+    <span class="sr-only">Promotion rewards</span>
     <span class="league-gold-reward">
-      <strong>+{league_bonus(@snapshot)}</strong> <span>Gold</span>
+      <.icon name="game-gold" />+{league_bonus(@snapshot)} Gold
     </span>
     <span class="league-xp-reward">
-      <strong>+{league_bonus(@snapshot)}</strong> <span>XP</span>
+      <.icon name="game-xp" />+{league_bonus(@snapshot)} XP
     </span>
   </div>
 </section>

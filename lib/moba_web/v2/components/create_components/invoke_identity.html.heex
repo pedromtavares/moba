@@ -20,11 +20,28 @@
   >
     <img src={GH.image_url(@selected_avatar.ultimate)} alt="" />
     <div>
-      <small>Ultimate</small>
+      <small>
+        Ultimate<button
+          type="button"
+          id="invoke-preview"
+          data-invoke-action="signature"
+          aria-haspopup="dialog"
+          aria-label={"Preview #{@selected_avatar.ultimate.name}"}
+        >Preview</button>
+      </small>
       <strong>{@selected_avatar.ultimate.name}</strong>
-      <p :if={assigns[:start_page]} data-ultimate-summary>{invoke_ultimate_summary(@selected_avatar.ultimate)}</p>
+      <p :if={assigns[:start_page]} data-ultimate-summary>{invoke_skill_summary(@selected_avatar.ultimate)}</p>
     </div>
   </div>
+  <button
+    id="invoke-stats-toggle"
+    type="button"
+    data-invoke-action="stats"
+    aria-expanded="false"
+    aria-controls={"invoke-details-#{@selected_avatar.id}"}
+  >
+    Stats
+  </button>
   <div class="invoke-details" id={"invoke-details-#{@selected_avatar.id}"}>
     <.invoke_stats avatar={@selected_avatar} avatars={@all_avatars} show_base_stats={!assigns[:start_page]} />
   </div>

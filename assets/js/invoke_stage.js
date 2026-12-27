@@ -36,7 +36,9 @@ export const InvokeStage = {
     const artElement = this.el.querySelector('#invoke-art-stage');
     this.art = {...InvokeArt, el: artElement};
     this.art.mounted();
-    this.creation = new InvokeCreation(this, url => {
+    this.formation = this.mountFormation?.(this.el.querySelector('#summoning-circle'));
+    this.creation = new InvokeCreation(this, (url, code) => {
+      this.formation?.show([{code}]);
       artElement.dataset.artUrl = url;
       this.art.updated();
     });
@@ -50,6 +52,7 @@ export const InvokeStage = {
     this.el.classList.remove('is-invoking');
   },
   destroyed() {
+    this.formation?.destroy();
     this.creation?.destroyed();
     this.art?.destroyed();
     this.el.removeEventListener('pointermove', this.move);

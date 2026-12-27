@@ -2,7 +2,7 @@ defmodule MobaWeb.V2.CombatSceneTest do
   use ExUnit.Case, async: true
 
   alias Moba.Engine.Schema.{Battle, Battler, Turn}
-  alias Moba.Game.Schema.{Avatar, Hero, Item}
+  alias Moba.Game.Schema.{Avatar, Hero, Item, Skill}
   alias MobaWeb.V2.Components.{CombatScene, GameHelpers}
 
   setup do
@@ -86,6 +86,119 @@ defmodule MobaWeb.V2.CombatSceneTest do
     assert reply.before["left"].hp == 950
     assert reply.after["left"].hp == 700
     assert Enum.map(scene.units, & &1.hp) == [700, 510]
+  end
+
+  test "training keeps each reaction with its caster even when the turn changes sides", %{
+    battle: battle,
+    initial: initial
+  } do
+    effect = fn code, key, value ->
+      %{"resource" => code, "key" => key, "value" => value, "priority" => 1}
+    end
+
+    # A delayed skill belongs to the hero who set it, including during the
+    # other hero's turn. A retaliatory effect is logged on its victim.
+    first = %{
+      initial
+      | number: 1,
+        defender: %{initial.defender | delayed_skill_code: "remote_mines"}
+    }
+
+    second = %Turn{
+      number: 2,
+      attacker: %{
+        initial.defender
+        | effects: [
+            effect.("counter_helix", "damage", 20),
+            Map.put(effect.("fiery_soul", "battle_power", 2), "paused", true)
+          ]
+      },
+      defender: %{
+        initial.attacker
+        | effects: [
+            effect.("remote_mines", "damage", 100),
+            effect.("remote_mines", "damage", 40),
+            effect.("fury_swipes", "damage", 12),
+            effect.("fury_swipes", "debuffs", 1)
+          ]
+      }
+    }
+
+    battle = %{battle | turns: [first, second]}
+
+    for mode <- ~w(pve league) do
+      scene = CombatScene.build(%{battle | type: mode}, initial, initial, %{id: 10})
+      [setup, reply] = scene.events
+      assert setup.after["right"].delayed == "remote_mines"
+      assert reply.before["right"].delayed == "remote_mines"
+      assert is_nil(reply.after["right"].delayed)
+      assert reply.actor == "right"
+
+      assert reply.cues == [
+               %{side: "left", code: "counter_helix", phase: :trigger},
+               %{side: "right", code: "remote_mines", phase: :release},
+               %{side: "right", code: "fury_swipes", phase: :trigger}
+             ]
+    end
+
+    duel = CombatScene.build(battle, initial, initial, %{id: 10})
+    refute Enum.any?(duel.events, &Map.has_key?(&1, :cues))
+  end
+
+  test "training sounds resolved statuses once and distinguishes an interrupted charge", %{
+    battle: battle,
+    initial: initial
+  } do
+    stopped = %{"resource" => "illuminate", "key" => "charging", "value" => false, "priority" => 1}
+    blocked = %{"resource" => "walrus_punch", "key" => "stunned", "value" => true, "priority" => 1}
+
+    first = %{initial | number: 1, defender: %{initial.defender | silenced: true, disarmed: true}}
+
+    second = %Turn{
+      number: 2,
+      attacker: %{first.defender | effects: [stopped]},
+      defender: %{initial.attacker | effects: [blocked], inneffectable: true, stunned: false}
+    }
+
+    battle = %{battle | turns: [first, second]}
+
+    for mode <- ~w(pve league) do
+      [hit, counter] = CombatScene.build(%{battle | type: mode}, initial, initial, %{id: 10}).events
+      assert hit.signals == [%{side: "right", code: "silenced"}, %{side: "right", code: "disarmed"}]
+      assert counter.signals == [%{side: "right", code: "interrupted"}, %{side: "left", code: "inneffectable"}]
+    end
+
+    refute Enum.any?(CombatScene.build(battle, initial, initial, %{id: 10}).events, &Map.has_key?(&1, :signals))
+  end
+
+  test "bleed ticks, auto-survival and copied abilities play once on the correct side", %{
+    battle: battle,
+    initial: initial
+  } do
+    previous = %{initial | number: 1, skill: %Skill{code: "laguna_blade", name: "Laguna Blade"}}
+
+    turn = %{
+      initial
+      | number: 2,
+        item: %Item{code: "dagon", name: "Dagon"},
+        skill: %{code: "spell_steal", name: "Spell Steal", image: nil, ultimate: true},
+        defender: %{
+          initial.defender
+          | effects: [
+              %{"resource" => "fury_swipes", "key" => "damage", "value" => 12, "priority" => 1},
+              %{"resource" => "laguna_blade", "key" => "damage_type", "value" => "pure", "priority" => 1},
+              %{"resource" => "dagon", "key" => "damage_type", "value" => "magic", "priority" => 1},
+              %{"resource" => "battle_trance", "key" => "immortal", "value" => true, "priority" => 1}
+            ]
+        }
+    }
+
+    scene = CombatScene.build(%{battle | type: "league", turns: [previous, turn]}, initial, initial, %{id: 10})
+    assert [_, %{ultimate: true, cues: cues}] = scene.events
+    refute Enum.any?(cues, &(&1.code == "dagon"))
+    assert %{side: "left", code: "fury_swipes", phase: :pulse} in cues
+    assert %{side: "left", code: "laguna_blade", phase: :repeat} in cues
+    assert %{side: "right", code: "battle_trance", phase: :trigger} in cues
   end
 
   test "effects use the artwork of both forged components", %{initial: initial, battle: battle} do

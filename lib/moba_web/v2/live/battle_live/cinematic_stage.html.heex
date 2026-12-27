@@ -13,10 +13,25 @@
   <header class="stage-heading">
     {render_slot(Map.get(assigns, :header_navigation, []))}
     <span class="stage-context">
-      <span data-stage-context>{@combat_scene.context}</span><small id="battle-initiated" data-stage-initiated>Started by {@combat_scene.initiator}</small><span class="stage-turn">Turn <span data-stage-turn>{length(@combat_scene.events) + if(@battle.finished, do: 0, else: 1)}</span></span>
+      <span data-stage-context>{@combat_scene.context}</span>
+      <small id="battle-initiated" data-stage-initiated>Started by {@combat_scene.initiator}</small>
+      <span :if={@battle.type not in ["pve", "league"]} class="stage-turn">
+        Turn <span data-stage-turn>{length(@combat_scene.events) + if(@battle.finished, do: 0, else: 1)}</span>
+      </span>
     </span>
     <span class="stage-turn-status" data-stage-status>{@combat_scene.status}</span>
     <div class="stage-tools">
+      <button
+        :if={@battle.type in ["pve", "league"]}
+        type="button"
+        id="training-sound"
+        class="stage-tool faultline-sound"
+        data-training-sound
+        aria-label="Training sounds"
+        aria-pressed="true"
+      >
+        <span>Sound on</span>
+      </button>
       <button
         type="button"
         data-stage-replay
@@ -55,7 +70,33 @@
     class="stage-world"
     style="background-image: linear-gradient(0deg, #0a111ff2, #0a111f80), url('/images/tutorial/arena-of-ascension.jpg')"
   >
+    <div
+      :if={@battle.type in ["pve", "league"]}
+      id="training-field"
+      class="formation"
+      data-mode="battle"
+      aria-hidden="true"
+    >
+    </div>
     <div class="stage-rift" aria-hidden="true"></div>
+    <div :if={@battle.type in ["pve", "league"]} class="fl-strip">
+      <div class="fl-roster" data-roster="left" role="list" aria-label="Allies"></div>
+      <div class="fl-crest">
+        <svg width="106" height="22" viewBox="0 0 108 24" fill="currentColor" aria-hidden="true">
+          <path
+            fill-rule="evenodd"
+            d="M54 0 64 11 54 23 44 11ZM54 5 49 11 54 18 59 11ZM0 5H38L43 10 17 8ZM17 11L43 12 49 19 28 15ZM108 5H70L65 10 91 8ZM91 11 65 12 59 19 80 15ZM54 8 56.5 11 54 15 51.5 11Z"
+          />
+        </svg>
+        <strong data-encounter-title>{@combat_scene.context}</strong>
+        <span data-encounter-round></span>
+      </div>
+      <div class="fl-roster" data-roster="right" role="list" aria-label="Opponents"></div>
+    </div>
+    <div :if={@battle.type in ["pve", "league"]} class="fl-turn">
+      <small>Turn</small>
+      <strong data-stage-turn>{length(@combat_scene.events) + if(@battle.finished, do: 0, else: 1)}</strong>
+    </div>
     <article
       :for={unit <- @combat_scene.units}
       class={"stage-fighter stage-#{unit.side}"}

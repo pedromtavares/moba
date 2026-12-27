@@ -36,6 +36,27 @@ test('incoming turns join the current sequence once, including duplicate server 
   assert.equal(hook.busy, false);
 });
 
+test('a replay restores both fighters until the last turn settles and only a win reveals the reward', async () => {
+  const views = [];
+  const node = {dataset: {}, querySelector: () => node};
+  const hook = {
+    ...CombatStage, el: node, replayButton: {}, epoch: 1, queue: [{number: 1}],
+    scene: {finished: true, winner: 'left', units: [], events: [{number: 1}]},
+    formation: {show(_units, {victory = false} = {}) { views.push(victory); }},
+    renderTurnClock() {}, renderLogToggle() {}, setUnits() {}, renderActions() {},
+    async play() { assert.equal(node.dataset.presenting, 'true'); assert.equal(views.at(-1), false); }
+  };
+  hook.settle();
+  await hook.drain();
+  assert.equal(node.dataset.presenting, 'false');
+  assert.deepEqual(views, [true, false, true]);
+  for (const winner of ['right', null]) {
+    hook.scene.winner = winner;
+    hook.settle();
+    assert.equal(views.at(-1), false);
+  }
+});
+
 test('Fast halves effect durations and autoplay delays, and Instant schedules neither', async t => {
   const durations = [];
   const delays = [];
@@ -180,10 +201,12 @@ test('navigation cancels animations and releases pending waits without playing q
 
 test('build cooldown badges update skills and items independently on both sides and disappear when ready', () => {
   const tile = code => ({
-    dataset: {buildCode: code}, badge: {},
-    querySelector() { return this.badge; }
+    dataset: {buildCode: code},
+    badge: {dataset: {}, setAttribute(name, value) { this[name] = value; }},
+    querySelector(selector) { return selector === 'img' ? {alt: code} : this.badge; }
   });
   const left = [tile('omnislash'), tile('dagon'), tile('empower')];
+  left[1].dataset.passiveCooldownCodes = 'counterspell';
   const right = [tile('laguna_blade'), tile('dagon')];
   const hook = Object.assign({}, CombatStage, {
     el: {querySelectorAll: selector => selector.includes('left') ? left : right}
@@ -200,6 +223,16 @@ test('build cooldown badges update skills and items independently on both sides 
   assert.equal(left[1].badge.hidden, true);
   assert.equal(left[1].dataset.cooling, 'false');
   assert.equal(right[1].badge.textContent, 4);
+
+  hook.renderBuildCooldowns('left', {counterspell: 3});
+  assert.equal(left[1].badge.dataset.cooldownKind, 'passive');
+  assert.equal(left[1].badge['aria-label'], 'dagon passive cooldown in turns');
+  assert.equal(left[1].badge.textContent, 3);
+  assert.equal(left[1].dataset.cooling, 'false');
+  hook.renderBuildCooldowns('left', {dagon: 1, counterspell: 2});
+  assert.equal(left[1].badge.dataset.cooldownKind, undefined);
+  assert.equal(left[1].badge['aria-label'], 'dagon cooldown in turns');
+  assert.equal(left[1].badge.textContent, 1);
 
   hook.renderBuildCooldowns('right', {});
   assert.ok(right.every(t => t.badge.hidden && t.dataset.cooling === 'false'));
@@ -316,6 +349,58 @@ test('central battle log control stays in sync and brings expanded turns into vi
   hook.scene.events = [];
   hook.renderLogToggle();
   assert.equal(button.disabled, true);
+});
+
+test('a speed change mid-swing keeps both training beats aligned while the painting is loading', async t => {
+  const original = globalThis.document;
+  globalThis.document = {hidden:false};
+  t.after(() => { globalThis.document = original; });
+  const elapsed = [];
+  const hook = {
+    ...CombatStage, speed:'normal', epoch:1, el:{dataset:{},querySelector() {}}, motion:{matches:false},
+    headline() {}, animate() {}, setVitals() {}, refreshTooltips() {},
+    formation:{ready:false, play(_event, tempo) {
+      elapsed.push(tempo);
+      return {contact:515, recovery:510};
+    }},
+    async wait(duration,tempo) {
+      elapsed.push(duration * tempo);
+      this.speed = 'fast';
+    }
+  };
+  const vitals = {left:{hp:50},right:{hp:75}};
+  const move = {actor:'left',target:'right',kind:'spell',before:vitals,after:vitals};
+  await hook.play(move,1);
+  await hook.play(move,1);
+  assert.deepEqual(elapsed,[2,1030,1020,1,515,510]);
+});
+
+test('a skipped training hit cannot apply stale vitals to the next pair', async t => {
+  const original = globalThis.document;
+  globalThis.document = {hidden: false};
+  t.after(() => { globalThis.document = original; });
+  const applied = [];
+  const hook = {
+    ...CombatStage, speed: 'fast', epoch: 1, el: {dataset: {}}, motion: {matches: false},
+    headline() {}, setVitals(side, unit) { applied.push([side, unit.hp]); },
+    formation: {play() { return {contact: 222, recovery: 400}; }},
+    async wait() { this.epoch++; }
+  };
+  const before = {left: {hp: 90}, right: {hp: 50}};
+  await hook.play({actor: 'left', kind: 'physical', before, after: {left: before.left, right: {hp: 0}}}, 1);
+  assert.deepEqual(applied, [['left', 90], ['right', 50]]);
+});
+
+test('reduced motion sounds only the last hit of a batch without delaying the confirmed resources', async () => {
+  const played = [];
+  const hook = {
+    ...CombatStage, el: {dataset: {}}, motion: {matches: true}, speed: 'normal',
+    queue: [2], headline() {}, setVitals() {}, formation: {play: event => played.push(event.number)},
+    wait() { assert.fail('Reduced motion should not schedule waits'); }
+  };
+  await hook.play({number: 1, after: {}}, 1);
+  await hook.play({number: hook.queue.shift(), after: {}}, 1);
+  assert.deepEqual(played, [2]);
 });
 
 test('reduced motion applies the confirmed resources immediately without animation', async () => {

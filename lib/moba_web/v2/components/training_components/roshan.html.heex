@@ -4,7 +4,12 @@
   data-attempt={@attempt}
   aria-labelledby={GH.dom_id(@id_prefix, "roshan-title")}
 >
-  <div class="roshan-portrait" style={"background-image: url(#{GH.background_url(@boss.avatar)})"}>
+  <div class="roshan-portrait" style={"background-image: url(#{GH.training_background_url(@boss.avatar)})"}>
+    <MobaWeb.V2.Components.GameComponents.formation
+      id={GH.dom_id(@id_prefix, "boss-formation")}
+      mode="boss"
+      heroes={[@boss]}
+    />
     <span class="roshan-level">Level <strong>{@boss.level}</strong></span>
     <div class="roshan-health">
       <div class="roshan-health-caption">

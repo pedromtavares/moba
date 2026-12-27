@@ -11,17 +11,63 @@
   <div
     id="invoke-art-stage"
     class="invoke-art-stage"
-    data-art-url={GH.background_url(@selected_avatar)}
+    data-art-url={GH.training_background_url(@selected_avatar)}
     aria-hidden="true"
   >
-    <img class="invoke-art-layer is-active" src={GH.background_url(@selected_avatar)} alt="" />
+    <img class="invoke-art-layer is-active" src={GH.training_background_url(@selected_avatar)} alt="" />
     <img class="invoke-art-layer" alt="" />
   </div>
   <div class="invoke-atmosphere" aria-hidden="true"></div>
+  <div id="summoning-circle" class="formation" data-mode="draft" aria-hidden="true"></div>
+  <dialog id="invoke-screen" aria-labelledby="invoke-screen-title">
+    <header>
+      <img data-preview-portrait alt="" />
+      <div>
+        <small>Ability preview</small>
+        <h2 id="invoke-screen-title"></h2>
+      </div>
+      <button
+        type="button"
+        id="invoke-sound"
+        class="faultline-sound"
+        data-training-sound
+        aria-label="Training sounds"
+        aria-pressed="true"
+      >
+        <span>Sound on</span>
+      </button>
+      <button
+        type="button"
+        id="invoke-closeup"
+        data-invoke-action="closeup"
+        aria-pressed="false"
+      >
+        Close-up
+      </button>
+      <button type="button" id="invoke-screen-close" data-invoke-action="close-preview" autofocus>
+        Back to draft
+      </button>
+    </header>
+    <footer>
+      <div class="invoke-preview-copy" aria-live="polite">
+        <small data-preview-type></small>
+        <strong data-preview-name></strong>
+        <p data-preview-summary></p>
+      </div>
+      <div class="invoke-preview-bar" role="group" aria-label="Play an ability"></div>
+      <span class="invoke-preview-hint">Select an ability to replay</span>
+    </footer>
+    <template id="invoke-preview-ability">
+      <button type="button" data-invoke-action="play-preview">
+        <img alt="" />
+        <span></span>
+      </button>
+    </template>
+  </dialog>
   <h1 :if={assigns[:start_page]} id="invoke-start-heading">Assemble your Team</h1>
   <.link :if={is_nil(@current_player.user_id)} href="/users/log_in" id="invoke-guest-sign-in">
     <i class="ui-icon ui-sign-in" aria-hidden="true"></i>
-    <span>Already registered? <strong>Sign in</strong></span>
+    <span><span class="invoke-registered">Already registered? </span><strong>Sign in</strong></span>
   </.link>
   <div class="invoke-stage-content">
     <.invoke_roster :if={assigns[:start_page]} {assigns} />
@@ -183,7 +229,7 @@
               id="create-button"
               class="invoke-primary"
               data-hero-name={@selected_avatar.name}
-              data-hero-art={GH.background_url(@selected_avatar)}
+              data-hero-art={GH.training_background_url(@selected_avatar)}
               data-invoke-action="create"
               disabled={length(@selected_skills) != 3 || (!Map.get(assigns, :draft_mode, false) && !is_nil(@error))}
             >

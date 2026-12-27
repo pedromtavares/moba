@@ -24,10 +24,15 @@ function environment() {
   state.cards = [1, 2, 3].map(id => {
     const classes = new Set();
     return {id: `target-${id}`, button: control(), classes,
+      scrollIntoView({block}) { state.revealed = [id, block]; },
       classList: {toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name)},
       querySelector() { return this.button; }
     };
   });
+  state.scouts = state.cards.map(card => ({
+    getAttribute: key => key === 'aria-controls' ? card.id : null,
+    setAttribute(key, value) { this[key] = value; }
+  }));
   state.hud = control();
   state.hud.querySelector = selector => selector === '[data-inventory-order]' ? {dataset: {heroId: state.hero}} :
     selector === '.shop-modal.d-block' ? state.openShop : state.skills[selector.match(/index="(\d)"/)?.[1]];
@@ -43,6 +48,7 @@ function environment() {
     },
     querySelectorAll: selector => {
       if (selector === '.game-page .training-target') return state.cards;
+      if (selector === '#opponent-roster button') return state.scouts;
       if (selector === '.game-page .hero-bar') return [state.hud];
       if (selector === '.training .ascent-challenge') return [state.challenge];
       if (selector === '.training .league-skill-warning') return state.skillGuides;
@@ -58,8 +64,26 @@ function environment() {
       target: {closest: () => null}, preventDefault() { this.defaultPrevented = true; }, ...options};
     listeners.keydown(event); return event;
   };
-  state.clickCard = (index, interactive = false) => {
-    const event = {button: 0, target: {closest: selector => selector === '.game-page .training-target' ? state.cards[index] : interactive ? {} : null},
+  state.scout = index => listeners.click({button: 0, target: {
+    closest: selector => selector === '#opponent-roster button' ? state.scouts[index] : null
+  }});
+  state.focusTooltip = index => {
+    const target = {closest: selector => {
+      if (selector === '.game-page .training-target') return state.cards[index];
+      return selector.includes('[data-toggle="tooltip"]') ? target : null;
+    }};
+    listeners.focusin({target});
+    return target;
+  };
+  state.scroll = first => {
+    state.cards.forEach((card, index) => {
+      card.getBoundingClientRect = () => ({top: index - first, bottom: index - first + 1});
+    });
+    listeners.scrollend({target: {id: 'solo-targets', getBoundingClientRect: () => ({top: 0, bottom: 1})}});
+  };
+  state.clickCard = (index, interactive = '') => {
+    const event = {button: 0, target: {closest: selector => selector === '.game-page .training-target' ? state.cards[index] :
+      interactive && selector.startsWith('button, a') && selector.includes(interactive) ? {} : null},
       preventDefault() { this.defaultPrevented = true; }};
     listeners.click(event); return event;
   };
@@ -81,14 +105,27 @@ test('1–3 switch heroes, QWER level their displayed skills, and F opens the vi
   assert.equal(page.press('q').defaultPrevented, false);
 });
 
+test('a roster hotkey moves the outline with the hero but leaves focus outside the roster alone', () => {
+  const page = environment();
+  const target = {closest: selector => selector === '#team-hero-selector' ? page.heroes[0] : null};
+  page.press('3', {target});
+  assert.equal(page.focused, page.heroes[2]);
+  assert.equal(page.heroes[2].clicks, 1);
+  page.focused = null;
+  page.press('2');
+  assert.equal(page.focused, null);
+});
+
 test('arrows select and focus targets, wrap around, and Space launches exactly the selected battle', () => {
   const page = environment();
   assert.equal(page.selected(), 0);
   page.press('ArrowRight'); assert.equal(page.selected(), 1);
+  assert.deepEqual(page.revealed, [2, 'nearest']);
   assert.equal(page.focused, page.cards[1].button);
   page.press(' '); assert.equal(page.cards[1].button.clicks, 1);
   assert.equal(page.fullscreen, 1);
   page.press('ArrowLeft'); page.press('ArrowUp'); assert.equal(page.selected(), 2);
+  assert.deepEqual(page.revealed, [3, 'nearest']);
   page.press('ArrowDown'); assert.equal(page.selected(), 0);
   page.hero = '2'; page.refresh(); assert.equal(page.selected(), 0);
   page.cards[0].button.disabled = true;
@@ -99,9 +136,35 @@ test('whole-card clicks reuse Battle without duplicating button clicks or text s
   const page = environment();
   page.clickCard(2); assert.equal(page.cards[2].button.clicks, 1);
   assert.equal(page.selected(), 2);
-  page.clickCard(2, true); assert.equal(page.cards[2].button.clicks, 1);
+  page.clickCard(2, 'button'); assert.equal(page.cards[2].button.clicks, 1);
   page.selection = 'Copied skill name';
   page.clickCard(1); assert.equal(page.cards[1].button.clicks, 0);
+});
+
+test('scouting an opponent or inspecting a tooltip never launches a battle', () => {
+  const page = environment();
+  page.scout(2);
+  assert.equal(page.focused, page.cards[2].button);
+  assert.deepEqual(page.revealed, [3, 'nearest']);
+  assert.equal(page.scouts[2]['aria-pressed'], 'true');
+  page.press('ArrowLeft');
+  assert.equal(page.scouts[2]['aria-pressed'], 'false');
+  assert.equal(page.scouts[1]['aria-pressed'], 'true');
+  page.clickCard(0, '[data-toggle="tooltip"]');
+  assert.equal(page.selected(), 0);
+  const target = page.focusTooltip(2);
+  assert.equal(page.selected(), 2);
+  assert.equal(page.press(' ', {target}).defaultPrevented, false);
+  assert.equal(page.fullscreen, 0);
+  assert.deepEqual(page.cards.map(card => card.button.clicks), [0, 0, 0]);
+});
+
+test('Space acts on the visible opponent after manually scrolling to a new row', () => {
+  const page = environment();
+  page.scroll(2);
+  assert.equal(page.scouts[2]['aria-pressed'], 'true');
+  page.press(' ');
+  assert.deepEqual(page.cards.map(card => card.button.clicks), [0, 0, 1]);
 });
 
 test('typing, dialogs, unavailable HUDs, battle item keys, modifiers and held keys are protected', () => {

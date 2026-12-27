@@ -6,10 +6,16 @@
   data-goal={@goal}
   aria-labelledby={GH.dom_id(@id_prefix, "training-ascent-title")}
 >
+  <div :if={!@history} class="ascent-vista" aria-hidden="true">
+    <img src="/images/faultline/ascent.webp" alt="" />
+    <i :for={n <- 1..5} style={"--leaf: #{n}"}></i>
+  </div>
   <div class="ascent-heading">
     <div>
       <div class="ascent-kicker">
-        <span class="ascent-eyebrow">Training · League ascent</span>
+        <span class="ascent-eyebrow">
+          <.icon :if={!@history} name="game-swords" /> {if @team_mode, do: "Team training", else: "Solo training"}
+        </span>
       </div>
       <h2 id={GH.dom_id(@id_prefix, "training-ascent-title")}>Road to <span>{short_league(@goal)}</span></h2>
     </div>
@@ -88,7 +94,7 @@
     >
       <div class="ascent-emblem"><.league_badge tier={tier} variant="legacy" /></div>
       <span class="ascent-rank-name">{short_league(tier)}</span>
-      <span :if={tier == @current_hero.league_tier} class="ascent-rank-caption">Current league</span>
+      <span :if={tier == @current_hero.league_tier} class="ascent-rank-caption">Current<span> league</span></span>
       <div
         :if={
           tier == @next && tier > @current_hero.league_tier && (!@turns_ready || @current_hero.pve_current_turns == 0)
@@ -159,7 +165,8 @@
       id={GH.dom_id(@id_prefix, "training-controls-hint")}
       class="ascent-controls-hint"
     >
-      Use arrow keys <kbd>←</kbd> <kbd>→</kbd> to move between targets and <kbd>SPACE</kbd> to start a battle
+      <kbd>{if @team_mode, do: "↑", else: "←"}</kbd>
+      <kbd>{if @team_mode, do: "↓", else: "→"}</kbd> to move between targets <kbd>SPACE</kbd> to start a battle
     </p>
     <div class="ascent-farm">
       <span :if={expert_hero?(@current_hero)} class="ascent-time" title="Time since creation">

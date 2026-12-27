@@ -2,6 +2,7 @@ defmodule MobaWeb.V2.TrainingLive do
   use MobaWeb, :v2_live_view
   on_mount MobaWeb.V2.Hooks.TeamAccess
 
+  import MobaWeb.CoreComponents, only: [icon: 1]
   import MobaWeb.V2.Components.HeroBarComponents
 
   alias MobaWeb.V2.Components.TrainingComponents
@@ -360,15 +361,6 @@ defmodule MobaWeb.V2.TrainingLive do
   defp dead?(%{pve_state: "dead"}), do: true
   defp dead?(_), do: false
 
-  defp difficulty_color(difficulty) do
-    case difficulty do
-      "weak" -> "success"
-      "moderate" -> "primary"
-      "strong" -> "danger"
-      _ -> "dark"
-    end
-  end
-
   defp difficulty_label(difficulty) do
     case difficulty do
       "weak" -> "Easy"
@@ -446,12 +438,6 @@ defmodule MobaWeb.V2.TrainingLive do
       current_tier + 1 >= Moba.max_league_tier() -> nil
       true -> current_tier + 1
     end
-  end
-
-  defp target_rewards_tooltip(%{pve_tier: pve_tier}, difficulty) do
-    rewards = Moba.pve_battle_rewards(difficulty, pve_tier)
-
-    TrainingComponents.target_rewards_tooltip(rewards, difficulty_label(difficulty), difficulty)
   end
 
   defp show_league_challenge?(%{pve_current_turns: 0, league_tier: league_tier}) do

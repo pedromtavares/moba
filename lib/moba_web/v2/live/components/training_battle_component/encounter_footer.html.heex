@@ -14,7 +14,7 @@
             turn = List.last(battle.turns)
             if turn, do: Enum.find([turn.attacker, turn.defender], &(&1.hero_id == h.id))
           end) %>
-        <img src={GH.image_url(h.hero.avatar)} alt={name} title={name} />
+        <img src={GH.training_portrait_url(h.hero.avatar)} alt={name} title={name} />
         <div>
           <small>{name}</small>
           <.resource_bar

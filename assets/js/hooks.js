@@ -6,10 +6,12 @@ import InventoryOrder from './inventory_order';
 import LineupOrder from './lineup_order';
 import ManualCodex from './manual_codex';
 import {InvokeStage} from './invoke_stage';
+import {mountFormation} from './formation';
+import {lights} from './faultline/palette.js';
 
 let Hooks = {};
-Hooks.InvokeStage = {...InvokeStage, refreshTooltips: initTooltips, hideTooltips};
-Hooks.CombatStage = {...CombatStage, refreshTooltips: initTooltips};
+Hooks.InvokeStage = {...InvokeStage, mountFormation, refreshTooltips: initTooltips, hideTooltips};
+Hooks.CombatStage = {...CombatStage, mountFormation, refreshTooltips: initTooltips};
 Hooks.InventoryOrder = {...InventoryOrder, hideTooltips};
 Hooks.LineupOrder = {...LineupOrder, hideTooltips};
 Hooks.ManualCodex = {...ManualCodex, hideTooltips};
@@ -185,9 +187,14 @@ Hooks.Loading = {
 Hooks.InstaSkill = {
   mounted(){
     let el = this.el;
-    let click = $(el).attr("phx-click");
     let id = $(el).attr("phx-value-id");
     let name = $(el).attr("data-name");
+    const paintSelection = () => {
+      if (!el.dataset.cast) return;
+      const field = el.closest('#battle-page')?.querySelector('#training-field');
+      field?.style.setProperty('--cast-light', lights[el.dataset.cast]?.key || '#ffba59');
+    };
+    if (el.classList.contains('current-skill')) paintSelection();
     el.addEventListener("click", e => {
       $(".skill-img").removeClass("current-skill");
       $(".skill-img[role='button']").attr("aria-pressed", "false");
@@ -195,6 +202,7 @@ Hooks.InstaSkill = {
       if (el.getAttribute("role") === "button") el.setAttribute("aria-pressed", "true");
       $("#active-skill-name").text(name);
       $("#attack-button").attr("data-skill", id);
+      paintSelection();
       e.stopPropagation();
     })
     el.addEventListener("keydown", event => {
@@ -504,23 +512,38 @@ Hooks.ShopViewport = {
     const bar = this.el.getBoundingClientRect();
     if (!bar.height) return;
     this.el.style.setProperty("--shop-hud-height", `${Math.ceil(bar.height)}px`);
+    const solo = this.el.previousElementSibling;
+    if (solo?.classList?.contains("solo-camp")) {
+      const top = solo.getBoundingClientRect().top + window.scrollY;
+      solo.style.setProperty("--camp-height", `${Math.floor(bar.top - top)}px`);
+      return;
+    }
     const tabs = this.el.previousElementSibling?.id === "hero-team-tabs" ? this.el.previousElementSibling :
       this.el.closest(".team-training")?.querySelector("#hero-team-tabs");
     if (tabs?.id !== "hero-team-tabs") return;
 
     const training = this.el.closest(".team-training");
-    const content = this.el.closest(".team-hero-panel")?.querySelector(".training-ascent") || training?.querySelector(".training-ascent") || training;
+    const content = this.el.closest(".team-hero-panel") || training?.querySelector(".training-ascent") || training;
+    if (training) {
+      training.style.setProperty("--team-page-height", `${Math.max(0, window.innerHeight - training.getBoundingClientRect().top - (window.scrollY || 0))}px`);
+    }
+    // The camp and shop share a grid. Only the Roshan screen still needs
+    // fixed tabs, so release its measurements when returning to the grid.
+    if (content?.classList?.contains("has-team-camp")) {
+      tabs.style.left = tabs.style.bottom = tabs.style.width = tabs.style.visibility = "";
+      return;
+    }
     const progress = this.el.querySelector(".hud-progress .hud-experience");
     const desktop = progress?.getClientRects().length;
-    const start = content ? content.getBoundingClientRect().left : bar.left + 15;
-    const end = desktop ? progress.getBoundingClientRect().right : content ? content.getBoundingClientRect().right : bar.right - 15;
+    const bounds = content?.getBoundingClientRect();
+    const start = bounds?.left ?? bar.left + 15;
+    const end = desktop ? progress.getBoundingClientRect().right : bounds?.right ?? bar.right - 15;
     tabs.style.left = `${start}px`;
     tabs.style.width = `${Math.max(0, end - start)}px`;
     tabs.style.bottom = `${Math.ceil(window.innerHeight - bar.top - 1)}px`;
     tabs.style.visibility = "visible";
     if (training) {
       training.style.setProperty("--team-hud-space", `${Math.ceil(bar.height + tabs.getBoundingClientRect().height + 6)}px`);
-      training.style.setProperty("--team-page-height", `${Math.max(0, window.innerHeight - training.getBoundingClientRect().top - (window.scrollY || 0))}px`);
     }
   },
   destroyed(){
@@ -627,11 +650,9 @@ Hooks.ShopKeyboard = {
   inspectShopButton(button){
     this.shopCursor = button.id;
     button.focus({preventScroll: true});
+    button.scrollIntoView({block: 'nearest', inline: 'nearest'});
     const event = button.getAttribute('phx-click');
-    if (event === 'choose-forge-epic') {
-      button.scrollIntoView({block: 'nearest', inline: 'nearest'});
-      return;
-    }
+    if (event === 'choose-forge-epic') return;
     // Browsing ingredients must not add them to a transmutation recipe.
     if (event === 'select-inventory' && this.el.querySelector('.cinematic-shop')?.dataset.recipeRarity) return;
     if (!['select-shop', 'select-inventory', 'select-category'].includes(event)) return;
@@ -651,6 +672,8 @@ Hooks.ShopKeyboard = {
 
 Hooks.ToggleShop = {
   mounted(){
+    // LiveView swaps the team layout and the shop contents in one patch.
+    if (this.el.closest("#team-training-page")) return;
     this.el.addEventListener("click", e => {
       const hud = this.el.closest(".hero-bar");
       let modal = $(hud.querySelector(".shop-modal"));

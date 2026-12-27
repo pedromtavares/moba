@@ -18,6 +18,8 @@ defmodule MobaWeb.V2.OnboardingSkillSelectionTest do
       assert has_element?(view, "#attack-button[data-skill='#{avatar.ultimate.id}']:not([disabled])")
       assert has_element?(view, "#active-skill-name", "Omnislash")
       assert has_element?(view, "#active-skill-#{avatar.ultimate.id}[aria-pressed=true]")
+      assert has_element?(view, "#battle-bar [data-cast=omnislash][aria-keyshortcuts=R]")
+      assert has_element?(view, "#battle-bar .battle-items-row .command-label", "Items")
     end
   end
 
@@ -54,6 +56,8 @@ defmodule MobaWeb.V2.OnboardingSkillSelectionTest do
     assert has_element?(view, "#attack-button[data-skill='#{ultimate.id}']:not([disabled])")
     assert has_element?(view, "#active-skill-name", "Omnislash")
     assert has_element?(view, "#active-skill-#{ultimate.id}[aria-pressed=true]")
+    assert has_element?(view, "#battle-bar [data-cast=omnislash][aria-keyshortcuts=R]")
+    assert has_element?(view, "#battle-bar .battle-skills-row .command-label", "Skills")
     view |> element("#training-auto-battle") |> render_click()
 
     scene =

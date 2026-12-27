@@ -18,6 +18,9 @@ defmodule MobaWeb.V2.TrainingFarmingLiveTest do
                "#farm-activity[data-activity='#{state}'] img[src='/images/training/#{image}-dark-fantasy.png']"
              )
 
+      assert has_element?(view, "#farm-#{state}[phx-hook=Formation][data-mode='#{image}']")
+      refute has_element?(view, "#solo-formation")
+
       assert has_element?(view, "#farm-turn-6[aria-pressed=true]")
       view |> element("#farm-turn-2") |> render_click()
       assert has_element?(view, "#farm-turn-2[aria-pressed=true]")
@@ -38,6 +41,7 @@ defmodule MobaWeb.V2.TrainingFarmingLiveTest do
 
       {:ok, ready_view, _} = live(conn, "/training")
       assert has_element?(ready_view, "#farm-status", "Ready to collect")
+      assert has_element?(ready_view, "#farm-#{state}[data-mode='#{image}']")
 
       assert has_element?(
                ready_view,

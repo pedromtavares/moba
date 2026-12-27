@@ -1,0 +1,436 @@
+// The upper half of the panorama belongs to the road. The lower half
+// appears at the top of the climb, when the league is actually won.
+.game-page :is(#team-training-page, .training.solo-camp) .training-ascent:has(.ascent-vista) {
+  isolation: isolate;
+  overflow: hidden;
+  background: #0c1927;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid #f2ce8261;
+  color: #fef4d6;
+  text-shadow: 0 2px 5px #010811, 0 0 10px #010812;
+  .ascent-vista {
+    position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+    img {
+      position: absolute; top: 0; left: 0; width: 100%; height: 202%;
+      object-fit: cover; object-position: 67% 20%; opacity: .94;
+    }
+    &::before, &::after { content: ""; position: absolute; inset: 0; }
+    &::before {
+      z-index: 1;
+      background: linear-gradient(97deg,#090e1bf5 0,#0b1322c2 24%,#0d16253d 53%,#09132336),
+        linear-gradient(0deg,#070e1b 4%,#060e19ce 32%,#050f2214 76%);
+    }
+    &::after {
+      background: radial-gradient(ellipse at 60% 38%,#ffcd86b8,transparent 47%);
+      mix-blend-mode: screen;
+    }
+    i {
+      position: absolute; top: 0; left: calc(var(--leaf) * 15%); z-index: 2;
+      width: 11px; height: 5px; border-radius: 100% 0; opacity: 0;
+      background: linear-gradient(165deg,#ffe3a0 48%,#f7b35a 52%);
+    }
+  }
+  .ascent-heading h2 {
+    font: 400 clamp(34px, min(3.2vw,5.45svh),62px)/1 var(--fl-display);
+    letter-spacing: .015em; text-transform: uppercase;
+    color: #fff0cf; margin: 4px 0 2px; transform: skew(-5deg);
+    text-shadow: -.04em .05em #70432a, 0 3px 9px #040916;
+    span { text-shadow: -.04em .05em #174d6a, 0 3px 9px #040916; }
+  }
+  .ascent-eyebrow {
+    display: inline-flex; gap: 7px; align-items: center;
+    color: #ffd990; letter-spacing: .19em; font-weight: 900;
+    .ui-icon { width: 14px; height: 14px; }
+    &::after { content: ''; height: 1px; width: 55px; background: linear-gradient(90deg,#edb66499,transparent); }
+  }
+  .ascent-status-league { color: #ffdb96; }
+  .ascent-rules { color: #c2cddd; }
+  .ascent-guest-sign-in { border: none; border-left: 1px solid #edd19c59; border-radius: 0; background: transparent; }
+  .ascent-utilities { position: relative; border-top: 1px solid #f6d0903b; }
+  .ascent-tool { color: #e0d6bd; font-weight: 800; }
+  .ascent-tool:hover { color: #ffca7c; }
+  .ascent-farm { margin-left: auto; color: #cbd5e0; }
+  .ascent-rank-name { color: #d4e1ee; font-weight: 900; }
+  .ascent-rank .league-logo { opacity: .9; filter: drop-shadow(0 2px 3px #090f20); }
+  .ascent-rank:is(.is-next,.is-current) .league-logo { opacity: 1; }
+  .ascent-rank.is-current .ascent-rank-name { color: #ffdf9b; }
+  .ascent-rank.is-current .league-logo { filter: drop-shadow(0 2px 6px #20150c) drop-shadow(0 0 12px #ffbf4e7d); }
+  .ascent-emblem { position: relative; }
+  .is-current .ascent-emblem::before, .is-current .ascent-emblem::after {
+    position: absolute; content: ''; z-index: -1; height: 56%; width: 100%; top: 23%;
+    background: linear-gradient(#fffea7,#ffcb71 39%,#d4833b 78%);
+    max-width: calc(var(--rank-size,60px) * 2.1);
+    clip-path: polygon(0 3%,50% 28%,100% 3%,90% 32%,70% 42%,89% 40%,80% 65%,61% 72%,79% 71%,70% 90%,50% 100%,30% 90%,21% 71%,39% 72%,20% 65%,11% 40%,30% 42%,10% 32%);
+  }
+  .is-current .ascent-emblem::after {
+    height: 104%; top: -2%; clip-path: none;
+    background: radial-gradient(closest-side,#ffcc5cc4,#ffc03445 57%,transparent);
+  }
+  .ascent-rank-caption { color: #f6d595; font-weight: 800; }
+  .ascent-rank:not(:first-child)::before {
+    height: 3px; transform: translateY(-50%); background: #131727b8; box-shadow: 0 1px #ffedb780;
+  }
+  .ascent-rank:is(.is-complete,.is-current)::before {
+    background: #ffcd74; box-shadow: 0 0 6px #ffbc53;
+  }
+  .ascent-pip { border-color: #fff1c78c; border-radius: 0; }
+  .ascent-pip.is-spent { background: #ffde8c; border-color: #fff1c7; box-shadow: 0 0 7px #f6b345bb; }
+  .ascent-turns small { font-weight: 900; color: #fff0cb; }
+  &.is-challenge-stage {
+    .ascent-vista::before { background: linear-gradient(#091227bf,#0a132276 30%,#080f1be8 69%,#060c17fa); }
+    .ascent-heading h2 { text-align: center; }
+    .ascent-objective .ascent-status {
+      font: 400 clamp(25px,min(3.1vw,5.2svh),53px)/1.04 var(--fl-display);
+      text-transform: uppercase; letter-spacing: .025em; transform: skew(-5deg);
+      color: #fff1d2; text-shadow: -.035em .04em #71452b,0 2px 9px #030712;
+    }
+    .is-next .ascent-emblem {
+      background: radial-gradient(ellipse closest-side,#eaffffa3,#96daff44 60%,transparent);
+      .league-logo { filter: drop-shadow(0 0 9px #a4e1ff80) drop-shadow(0 2px 4px #070b1e); }
+    }
+    .is-next .ascent-rank-name { color: #fff7e4; }
+    .ascent-challenge:enabled { font: 400 clamp(22px,2vw,36px)/1.05 var(--fl-display); text-transform: uppercase; letter-spacing: .04em; }
+    .ascent-track { --rank-size: 50px; }
+    .is-current .ascent-emblem::before { height: 38%; top: 31%; }
+  }
+  @media(min-width: 1000px) {
+    &:not(.is-challenge-stage) {
+      --rank-size: clamp(48px,min(4.4vw,7.6svh),86px);
+      display: grid; grid-template-columns: minmax(312px, .7fr) minmax(0,1.5fr);
+      gap: 5px 16px; padding: clamp(6px,1.25vh,18px) 2.1vw 0;
+      margin: 0 -12px;
+      .ascent-heading, .ascent-heading:has(> .ascent-guest-sign-in) {
+        display: flex; flex-flow: row wrap; align-items: center; align-content: center;
+        justify-content: flex-start; gap: 4px 12px;
+      }
+      .ascent-heading h2 { white-space: nowrap; }
+      .ascent-guest-sign-in span { font-size: 0; }
+      .ascent-guest-sign-in strong { font-size: 13px; }
+      .ascent-objective { flex-basis: 100%; text-align: left; }
+      .ascent-objective .ascent-status { font-size: clamp(14px,1.1vw,19px); font-weight: 800; line-height: 1.22; }
+      .ascent-track { margin: 0; align-self: center; }
+      .ascent-emblem { height: var(--rank-size); }
+      .ascent-rank::before { top: calc(var(--rank-size) / 2); }
+      .ascent-rank .league-logo { height: 69%; }
+      .ascent-rank.is-current .league-logo { height: 100%; }
+      .ascent-rank.is-next .league-logo { height: 84%; }
+      .ascent-rank-name { font-size: clamp(13px,1.05vw,19px); margin: 2px 0 0; }
+      .ascent-rank-caption { margin: 2px 0 0; font-size: clamp(8px,.63vw,12px); letter-spacing: .12em; }
+      .ascent-turns { gap: 3px; margin-top: 0; height: 16px; }
+      .ascent-pip { width: clamp(7px,.9vw,16px); height: 6px; }
+      .ascent-turns small { font-size: 12px; }
+      .ascent-utilities { grid-column: 1 / -1; min-height: clamp(38px,4.4vh,52px); gap: 1vw; }
+      .ascent-controls-hint { color: #becdde; }
+      .ascent-controls-hint kbd:last-child { margin-left: 10px; }
+      @media(max-width: 1280px) { .ascent-controls-hint { display: none; } }
+      @media(max-height: 760px) {
+        --rank-size: 43px;
+        .ascent-heading h2 { font-size: 33px; }
+        .ascent-rank-name { margin: 0; font-size: 12px; }
+        .ascent-kicker,.ascent-rules { display: none; }
+        .ascent-utilities { min-height: 32px; }
+        .ascent-switch label { min-height: 34px; }
+      }
+    }
+    &[data-goal="6"] .ascent-heading h2 { font-size: clamp(30px,2.54vw,50px); }
+  }
+  @media(max-width: 999px) {
+    .ascent-heading h2 { font-size: clamp(28px,5.8vw,44px); }
+    .ascent-rank-caption { font-size: 8px; }
+    .ascent-controls-hint { display: none; }
+    .ascent-turns { gap: 2px; }
+    .ascent-pip { width: clamp(4px,1.4vw,12px); }
+    .ascent-turns small { margin-left: 1px; }
+    &.is-challenge-stage .ascent-heading h2 { margin-top: 12px; }
+  }
+  @media(max-width: 600px) {
+    .ascent-eyebrow { display: none; }
+    .ascent-heading h2 { font-size: clamp(24px,7.4vw,33px); }
+    .ascent-vista::before { background: linear-gradient(92deg,#0a1423cb,transparent 95%),linear-gradient(transparent,#080f1de6 80%); }
+    .ascent-rank-name { font-size: clamp(10px,2.75vw,14px); }
+    .ascent-rank-caption span { display: none; }
+    &[data-goal="6"] .ascent-rank-name { font-size: clamp(7px,2.15vw,12px); }
+    .ascent-turns { gap: 2px; }
+    .ascent-turns small { display: none; }
+    .ascent-utilities { border-color: #d6be8b47; }
+  }
+}
+
+// Scouting a portrait reveals its full build without starting a fight.
+.game-page .training.solo-camp .solo-expedition:has(#opponent-roster) {
+  @media(min-width: 1000px) {
+    grid-template-rows: minmax(0,1fr) auto;
+    row-gap: 4px;
+    > .training-camp { grid-area: 1 / 1; min-height: 0; }
+    > .col { grid-area: 1 / 2 / 3; }
+    .targets { scroll-snap-type: y mandatory; scroll-padding: 0; }
+  }
+  #opponent-roster {
+    grid-area: 2 / 1; flex: 0 0 100%;
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+    position: relative; gap: 4px; padding: 4px 8px 8px;
+    background: linear-gradient(transparent,#060b16ab);
+    > span {
+      flex-basis: 100%; text-align: center; color: #e5d6b8;
+      font: 900 10px/1.35 'Nunito', sans-serif; text-transform: uppercase; letter-spacing: .18em;
+    }
+    button {
+      width: min(9.6%,58px); aspect-ratio: 1.2; padding: 0; overflow: hidden;
+      border: 1px solid #8194ac99; background: #101522; transform: skew(-7deg);
+      img { width: 100%; height: 100%; object-fit: cover; transform: skew(7deg) scale(1.08); filter: brightness(.72); }
+      &:nth-of-type(3n+4) { margin-left: 1.4%; }
+      &:hover, &:focus-visible, &[aria-pressed=true] {
+        border-color: #ffda94;
+        img { filter: none; }
+      }
+      &[aria-pressed=true] { box-shadow: 0 0 0 1px #ffe29e,0 0 17px #ed994d66; }
+      &:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+      @media(prefers-reduced-motion: no-preference) {
+        transition: transform .18s ease, box-shadow .18s ease;
+        img { transition: filter .18s ease; }
+        &[aria-pressed=true] { transform: skew(-7deg) translateY(-2px); }
+      }
+    }
+    @media(max-width: 999px) {
+      margin-bottom: 8px;
+      button { aspect-ratio: .92; width: min(9%,52px); }
+    }
+  }
+}
+
+// Shared opponent artwork, abilities and rewards for solo and team training.
+.game-page :is(#team-training-page,.training.solo-camp) {
+  .targets {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    grid-auto-rows: max(300px,100%);
+    gap: clamp(6px,.65vw,14px);
+    position: relative;
+    min-width: 0; min-height: 0; height: 100%; margin: 0;
+    overflow-y: auto; scrollbar-width: thin;
+    &:not(:has(.rival-gear)) { --gear: 0px; }
+    &:not(:has(.training-target:nth-child(3))) { grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); }
+    .training-target {
+      container: poster / size;
+      position: relative; isolation: isolate; min-width: 0; min-height: 0;
+      display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+      margin: 0; overflow: hidden; background-size: cover; background-position: 53% 24%;
+      border: 1px solid #8196b666; border-radius: 0; color: #f4f5fc;
+      --tone: #7ef7ce; --ink: #090f1d; --rim: #a7c2e1;
+      &[data-difficulty=moderate] { --tone: #8fdeff; }
+      &[data-difficulty=strong] { --tone: #ff9585; }
+      &::before {
+        position: absolute; content: ''; z-index: -1; inset: 0;
+        background: linear-gradient(transparent, var(--ink) 63%);
+      }
+      &::after {
+        content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+        border-block: 2px solid transparent;
+        border-image: linear-gradient(110deg,transparent, var(--rim) 25%,transparent 68%,var(--rim)) 1;
+        opacity: .45;
+      }
+      .rival-portrait {
+        position: absolute; inset: 0 0 max(0px, calc(var(--poster-footer) - 9cqh)) 0;
+        z-index: -1; overflow: hidden;
+        .formation { pointer-events: none; }
+        &::before, &::after { position: absolute; content: ''; inset: 0; z-index: 1; }
+        &::before {
+          background: radial-gradient(ellipse at 45% 77%,#ffb0632e,transparent 64%);
+          mix-blend-mode: screen;
+        }
+        &::after {
+          background: linear-gradient(180deg,#040817bc 0%,transparent 22% 49%,#090f1d7d 73%,var(--ink) 99%);
+        }
+      }
+      // Units here refer to the poster itself, not the whole browser window.
+      > * {
+        --gap: clamp(4px,1.5cqh,12px);
+        --skill: min(20cqw,13.5cqh,84px);
+        --item: min(13.5cqw,8.6cqh,56px);
+        --button: clamp(36px,9.3cqh,68px);
+        --gear-row: var(--gear,calc(var(--item) * .76 + var(--gap)));
+        --poster-footer: calc(var(--skill) + var(--gear-row) + var(--button) + 5 * var(--gap) + 43px);
+      }
+      .rival-heading {
+        position: absolute; inset: 0 0 auto 0; display: flex; align-items: center;
+        justify-content: space-between; text-transform: uppercase; letter-spacing: .12em;
+        padding: min(2.5cqh,16px) 5% 0 0; font-size: clamp(10px,4.15cqw,14px); font-weight: 900;
+        text-shadow: 0 1px 3px #020711;
+      }
+      .rival-difficulty {
+        background: #080f1cee; color: var(--tone); padding: .46em 1.6em .46em 1em;
+        clip-path: polygon(0 0,100% 0,87% 100%,0 100%); box-shadow: inset 3px 0 var(--tone);
+      }
+      .rival-level { font-size: .9em; letter-spacing: .08em; }
+      .target-level-value { font-size: 1.5em; color: #fff4d8; vertical-align: middle; }
+      .target-name {
+        flex: none; margin: 0 0 var(--gap); text-align: center; max-width: 97%;
+        font: 400 clamp(20px,min(10.5cqw,7.4cqh),46px)/1.04 var(--fl-display);
+        letter-spacing: .026em; text-transform: uppercase; color: #fff2d7;
+        text-shadow: -2px 2px #101222,0 2px 9px #040712; transform: skew(-5deg);
+      }
+      .rival-stats, .rival-skills, .rival-gear, .rival-rewards {
+        display: flex; flex: none; align-items: center; justify-content: center;
+        width: 90%; gap: min(2cqw,8px); cursor: help;
+      }
+      .rival-stats {
+        gap: 5%; margin-bottom: var(--gap); height: 17px;
+        span {
+          display: flex; align-items: center; flex: 1; min-width: 0; gap: 1.15cqw;
+          font-size: clamp(10px,4cqw,14px); font-weight: 800; color: #ff9294;
+          &:last-child { color: #f4c475; }
+        }
+        .ui-icon { width: 1em; height: 1em; }
+        span > i:last-child {
+          flex: 1; min-width: 0; height: 5px; transform: skew(-17deg);
+          background: linear-gradient(90deg,currentColor var(--power),#eff6ff21 var(--power));
+        }
+      }
+      .rival-skills {
+        height: var(--skill);
+        margin-bottom: var(--gear-row);
+        .skill-img { width: var(--skill); height: var(--skill); aspect-ratio: 1; }
+      }
+      .rival-gear {
+        margin-top: calc(-1 * var(--item) * .76); gap: min(1.2cqw,5px);
+        height: calc(var(--item) * .76);
+        .rival-item { width: var(--item); height: 100%; }
+        .item-img { width: 100%; height: 100%; }
+      }
+      :is(.skill-img,.item-img) {
+        border: 1px solid #a4b9d061; padding: 0; display: block; margin: 0; border-radius: 3px;
+        box-shadow: 0 2px 4px #040713; object-fit: cover; cursor: help;
+        &:is(:hover,:focus-visible) { outline: 2px solid #ffe1a4; outline-offset: 0; filter: brightness(1.22); }
+      }
+      .rival-rewards {
+        gap: 14px; height: 21px; margin: var(--gap) 0;
+        span { display: inline-flex; gap: 4px; align-items: center; font-size: clamp(12px,5cqw,18px); font-weight: 900; color: #ffce73; }
+        span + span { color: #79deff; }
+        .ui-icon { width: 1em; height: 1em; }
+      }
+      .rival-action { width: 91%; position: relative; margin-bottom: var(--gap); }
+      .first-battle-arrow {
+        scale: .55; top: calc(50% - 21px); right: calc(75% - 18px); z-index: 1;
+        background: transparent; color: #462111; border: none; box-shadow: none;
+        + .target-battle .ui-icon { visibility: hidden; }
+      }
+      .target-battle {
+        min-height: var(--button); padding: 5px; border: 0; border-radius: 0;
+        font: 400 clamp(19px,7.8cqw,32px)/1 var(--fl-display);
+        text-transform: uppercase; letter-spacing: .055em; color: #fceacc !important;
+        background: linear-gradient(112deg,#37232d,#843833) !important;
+        box-shadow: inset 0 1px #ffce8b8c, inset 0 -2px #451b28;
+        clip-path: polygon(5% 0,100% 0,95% 100%,0 100%);
+        .loading-text { gap: .43em; }
+        .ui-icon { width: .8em; height: .8em; }
+      }
+      &.is-keyboard-selected, &:hover, &:focus-within {
+        --rim: #ffcf7d;
+        border-color: #eac385; box-shadow: 0 0 18px #ffb7571f;
+        &::after { opacity: 1; }
+        .rival-portrait::before { background: radial-gradient(ellipse at 50% 79%,#ffae5873,transparent 59%); }
+        .target-name { color: #ffdc9a; }
+      }
+      &.is-keyboard-selected .target-battle, .target-battle:is(:hover,:focus-visible) {
+        background: var(--fl-gold) !important; color: #311c10 !important;
+        text-shadow: none; box-shadow: inset 0 2px #fff1cbbd, inset 0 -4px #b6682c99;
+      }
+      .target-battle:focus-visible { box-shadow: inset 0 0 0 3px white; }
+      @container poster (max-width: 255px) {
+        .rival-stats .ui-icon { display: none; }
+      }
+      @container poster (max-height: 380px) {
+        .rival-heading { padding-top: 6px; }
+        .rival-rewards { margin-block: 3px; }
+        .rival-stats span { font-size: 10px; }
+      }
+    }
+  }
+  .training-camp:has(~ .targets) {
+    .camp-caption strong { font-size: clamp(38px,4.3vw,78px); }
+    .camp-caption span { font-size: clamp(11px,.9vw,15px); }
+  }
+  @media(max-width: 999px) {
+    .team-hero-panel .team-targets, .solo-expedition .targets {
+      flex: 0 0 auto; margin: 0; height: auto;
+      grid-template-rows: none; grid-auto-rows: clamp(332px,44svh,470px);
+      .training-target { scroll-margin-bottom: var(--team-hud-space,185px); }
+      @media(max-width: 767px) {
+        .training-target { scroll-margin-bottom: 120px; }
+      }
+    }
+  }
+}
+
+// On phones rotate the lineup into a vertical list so the skill art can
+// stay thumb-sized. The rest of the page still scrolls above the fixed HUD.
+@media(max-width: 699px) {
+  .game-page :is(#team-training-page,.training.solo-camp) :is(.team-hero-panel,.solo-expedition) .targets {
+    grid-template-columns: minmax(0,1fr); grid-auto-rows: auto; gap: 9px;
+    &:not(:has(.training-target:nth-child(3))) { grid-template-columns: minmax(0,1fr); }
+    .training-target {
+      display: grid; container-type: inline-size; align-content: center; align-items: center;
+      grid-template-columns: 32% minmax(0,1fr) minmax(78px,24%);
+      gap: 6px 0; padding: 10px 8px 10px 0; background-size: auto 100%; background-position: left center;
+      &::before { background: linear-gradient(90deg, transparent, var(--ink) 35%); }
+      > * { --skill: min(15cqw,62px); --item: min(9.6cqw,45px); }
+      .rival-portrait {
+        inset: 0 62% 0 0;
+        &::after { background: linear-gradient(90deg,transparent 60%,var(--ink)),linear-gradient(0deg,#070f1bde,transparent 38%); }
+      }
+      .rival-heading {
+        inset: auto 69% 7px 0; align-items: start; flex-direction: column;
+        gap: 2px; padding: 0; font-size: clamp(10px,3.1cqw,13px);
+      }
+      .rival-difficulty { padding-block: .23em; }
+      .rival-level { padding-left: 9px; }
+      .target-name {
+        grid-area: 1/2/2/4; text-align: left; font-size: clamp(22px,6.8cqw,31px);
+        margin: 0; white-space: normal;
+      }
+      :is(.rival-stats,.rival-skills,.rival-gear) { grid-column: 2 / 4; width: 100%; margin: 0; justify-content: start; }
+      .rival-stats { height: 13px; gap: 8px; span { font-size: 11px; } .ui-icon { display: none; } }
+      .rival-skills { justify-content: space-between; gap: 3px; }
+      .rival-gear { justify-content: start; }
+      .rival-rewards { grid-column: 2; margin: 0; gap: min(2cqw,8px); justify-content: start; }
+      .rival-rewards span { font-size: clamp(11px,3.2cqw,15px); gap: 2px; }
+      .rival-action { grid-column: 3; width: 100%; margin: 0; }
+      .target-battle { min-height: 40px; font-size: 18px; .ui-icon { display: none; } }
+      .first-battle-arrow { scale: .38; right: calc(84% - 23px); }
+      @media(max-width: 358px) { .rival-rewards { flex-wrap: wrap; height: auto; gap: 0 6px; } }
+    }
+  }
+}
+
+@media(prefers-reduced-motion: no-preference) {
+  .game-page :is(#team-training-page,.training.solo-camp) {
+    .ascent-vista {
+      img { animation: vista-drift 32s ease-in-out infinite alternate; }
+      i { animation: vista-leaf 17s calc(-3.25s * var(--leaf)) linear infinite; }
+      &::after { animation: vista-gleam 12s ease-in-out infinite alternate; }
+    }
+    .training-ascent .is-current .ascent-emblem::after { animation: crest-light 6.5s ease-in-out infinite alternate; }
+    .targets .training-target {
+      .rival-portrait { transition: transform .45s cubic-bezier(.17,.68,.2,1); }
+      .rival-portrait canvas { animation: poster-drift 11s ease-in-out infinite alternate; }
+      &:nth-child(3n+2) .rival-portrait canvas { animation-delay: -8s; }
+      &:nth-child(3n) .rival-portrait canvas { animation-delay: -15s; }
+      &:hover .rival-portrait, &:focus-within .rival-portrait { transform: scale(1.052); }
+      .skill-img, .item-img, .target-battle { transition: filter .17s,transform .17s; }
+      :is(.skill-img,.item-img):hover { transform: translateY(-3px); }
+      .target-battle:active { transform: translateY(2px); }
+    }
+  }
+}
+@keyframes poster-drift { from { transform: scale(1.025) translate(-.8%,-.4%); } to { transform: scale(1.064) translate(.9%,.4%); } }
+@keyframes vista-drift { from { transform: scale(1.025) translateX(1%); } to { transform: scale(1.07) translateX(-2%); } }
+@keyframes vista-gleam { from { transform: translateX(-13%); opacity: .32; } to { transform: translateX(12%); opacity: .85; } }
+@keyframes crest-light { from { opacity: .34; transform: scale(.92); } to { opacity: .91; transform: scale(1.1); } }
+@keyframes vista-leaf {
+  0% { transform: translate(16vw,0) rotate(20deg); opacity: 0; }
+  12% { opacity: .66; }
+  37% { transform: translate(8vw,40px) rotate(-108deg) scaleX(.52); }
+  65% { transform: translate(1vw,81px) rotate(-178deg) scaleX(1); opacity: .45; }
+  92%,100% { transform: translate(-7vw,133px) rotate(-240deg); opacity: 0; }
+}

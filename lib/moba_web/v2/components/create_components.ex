@@ -650,12 +650,9 @@ defmodule MobaWeb.V2.Components.CreateComponents do
           code: avatar.code,
           role: avatar.role,
           description: invoke_hero_description(avatar, start_page),
-          art: GH.background_url(avatar),
-          portrait: GH.image_url(avatar),
-          ultimate:
-            avatar.ultimate
-            |> invoke_skill_data(start_page)
-            |> Map.put(:summary, invoke_ultimate_summary(avatar.ultimate)),
+          art: GH.training_background_url(avatar),
+          portrait: GH.training_portrait_url(avatar),
+          ultimate: invoke_skill_data(avatar.ultimate, start_page),
           stats: %{
             health: avatar.total_hp,
             energy: avatar.total_mp,
@@ -703,7 +700,7 @@ defmodule MobaWeb.V2.Components.CreateComponents do
 
   defp invoke_skill_tooltip(skill, start_page), do: SkillTooltip.render(skill, show_energy: !start_page)
 
-  defp invoke_ultimate_summary(skill), do: SkillDescriptions.describe(skill).summary
+  defp invoke_skill_summary(skill), do: SkillDescriptions.describe(skill).summary
 
   defp invoke_hero_description(avatar, start_page) do
     case {start_page, avatar.code} do
@@ -724,6 +721,9 @@ defmodule MobaWeb.V2.Components.CreateComponents do
   defp invoke_skill_data(skill, start_page) do
     %{
       id: to_string(skill.id),
+      code: skill.code,
+      summary: invoke_skill_summary(skill),
+      passive: skill.passive || false,
       name: skill.name,
       image: GH.image_url(skill),
       energy: skill.mp_cost || 0,

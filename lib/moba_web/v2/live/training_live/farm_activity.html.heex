@@ -18,6 +18,11 @@ duration = if seconds < 60, do: "#{seconds}s", else: "#{div(seconds, 60)}m #{rem
           else: "A moonlit reflecting pool in a quiet forest sanctuary"
       }
     />
+    <MobaWeb.V2.Components.GameComponents.formation
+      id={"farm-#{@activity}"}
+      mode={if mining?, do: "mining", else: "meditation"}
+      heroes={[@current_hero]}
+    />
     <div class="farm-scene-caption">
       <p class="farm-eyebrow">Training · {resource}</p>
       <h2>{title}</h2>

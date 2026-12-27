@@ -226,6 +226,8 @@ defmodule MobaWeb.V2.BattleDesignLiveTest do
     assert has_element?(view, "#combat-stage #battle-initiated", "Started by #{battle.initiator.name}")
     refute has_element?(view, "#battle-heading")
     assert has_element?(view, "#battle-outcome[data-result=victory]")
+    assert has_element?(view, "#battle-outcome.is-stage-victory .victory-crest")
+    assert has_element?(view, "#battle-outcome .victory-summary", battle.defender.name)
     assert has_element?(view, "#battle-experience")
     assert has_element?(view, "#load-training[href='/training'][data-battle-continue=true][aria-keyshortcuts=Space]")
     assert has_element?(view, "#load-training .battle-continue-hotkey", "SPACE")

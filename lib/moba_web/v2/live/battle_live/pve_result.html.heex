@@ -1,19 +1,26 @@
+<% result =
+  cond do
+    is_nil(@battle.winner_id) -> "draw"
+    @battle.winner_id == @battle.attacker_id -> "victory"
+    true -> "defeat"
+  end %>
 <section
-  class="battle-outcome"
+  class={["battle-outcome", result == "victory" && "is-stage-victory"]}
   id="battle-outcome"
+  aria-labelledby="battle-outcome-title"
   data-level-up={to_string(@snapshot.leveled_up)}
-  data-result={
-    cond do
-      is_nil(@battle.winner_id) -> "draw"
-      @battle.winner_id == @battle.attacker_id -> "victory"
-      true -> "defeat"
-    end
-  }
+  data-result={result}
 >
   <div class="battle-outcome-heading">
-    <div>
-      <h3>{battle_result(@battle)}</h3>
-    </div>
+    <%= if result == "victory" do %>
+      <.victory_crest />
+      <h3 id="battle-outcome-title">Victory</h3>
+      <p class="victory-summary">You defeated {@battle.defender.name}.</p>
+    <% else %>
+      <div>
+        <h3 id="battle-outcome-title">{battle_result(@battle)}</h3>
+      </div>
+    <% end %>
     <div class="battle-earned"><.pve_reward_badges battle={@battle} /></div>
   </div>
   <% snapshot_level = @snapshot.level || @battle.attacker.level || 1 %>

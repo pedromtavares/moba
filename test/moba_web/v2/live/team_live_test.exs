@@ -166,6 +166,8 @@ defmodule MobaWeb.V2.TeamLiveTest do
 
     {:ok, training, _} = live(conn, "/training")
     assert has_element?(training, "#team-resume[href='#{path}']")
+    assert has_element?(training, "#waiting-party[data-mode=camp]")
+    refute has_element?(training, "#training-party")
     assert TeamRuns.get!(scope, record.id) |> TeamRuns.state() == before
     {:ok, restored, _} = live(conn, path)
     assert has_element?(restored, "#combat-stage")
@@ -420,6 +422,12 @@ defmodule MobaWeb.V2.TeamLiveTest do
     ids = ["shop-modal", "team-2-shop-modal", "team-3-shop-modal"]
     for id <- ids, do: assert(has_element?(view, "##{id}.d-none"))
     view |> element("#toggle-shop") |> render_click()
+    assert has_element?(view, "#team-training-page.is-shopping #team-hero-selector")
+    assert has_element?(view, "#team-3-hero-bar #team-3-toggle-shop", "Close")
+    assert has_element?(view, "#team-3-hero-bar .hud-progress [role=progressbar]")
+    view |> element("#team-3-hero-bar [phx-click=show-build]") |> render_click()
+    assert has_element?(view, "#team-3-hero-bar [phx-click=show-navigation]", "Collapse")
+    assert has_element?(view, "#hero-bar [phx-click=show-build]", "Build")
     for id <- ids, do: assert(has_element?(view, "##{id}.d-block"))
     assert TeamRuns.get!(scope, record.id).lock_version == record.lock_version
 
@@ -428,6 +436,8 @@ defmodule MobaWeb.V2.TeamLiveTest do
     assert has_element?(view, "#team-2-team-auto-buy[aria-checked=false]")
     view |> element("#team-2-close-button") |> render_click()
     for id <- ids, do: assert(has_element?(view, "##{id}.d-none"))
+    refute has_element?(view, "#team-training-page.is-shopping")
+    refute has_element?(view, "[data-mode=shop]")
     view |> element("#team-3-toggle-shop") |> render_click()
     for id <- ids, do: assert(has_element?(view, "##{id}.d-block"))
 
@@ -436,6 +446,7 @@ defmodule MobaWeb.V2.TeamLiveTest do
     view |> element("#team-2-inventory-#{item.id}") |> render_click()
     for id <- ids, do: assert(has_element?(view, "##{id}.d-block"))
     assert has_element?(view, "#team-2-shop-detail-name", item.name)
+    assert has_element?(view, "#team-2-workshop[data-mode=shop][data-units*='#{item.code}']")
     assert has_element?(view, "#team-2-sell-#{item.id}")
   end
 
@@ -528,6 +539,19 @@ defmodule MobaWeb.V2.TeamLiveTest do
 
     assert has_element?(view, ".forged-battle-slot #attacker-item-#{legendary.id}.can-use")
     refute has_element?(view, "#attacker-item-#{epic.id}")
+    assert has_element?(view, "#training-field[data-mode=battle]")
+
+    scene = combat_scene(view)
+
+    for {side, [active | reserves]} <- [{"left", encounter.radiant}, {"right", encounter.dire}] do
+      unit = Enum.find(scene["units"], &(&1["side"] == side))
+      assert unit["code"] == active.hero.avatar.code
+
+      assert [%{"state" => "current", "portrait" => portrait} | waiting] = scene["lineups"][side]
+      assert portrait == unit["portrait"]
+      assert Enum.map(waiting, & &1["avatar"]) == Enum.map(reserves, & &1.hero.avatar.name)
+      assert Enum.all?(waiting, &(&1["state"] == "reserve"))
+    end
 
     view
     |> element("#combat-stage")
@@ -539,6 +563,35 @@ defmodule MobaWeb.V2.TeamLiveTest do
     assert legendary_id == legendary.id
     assert epic_id == epic.id
     assert attacker.cooldowns[epic.code] == epic.cooldown - 1
+  end
+
+  test "editing orders stays with the chosen hero and leaves the other builds alone", %{
+    conn: conn,
+    scope: scope,
+    player: player
+  } do
+    record = team_run(scope, player)
+    before = TeamRuns.state(record)
+    {:ok, view, _} = live(conn, "/training")
+
+    view |> element("button#team-3-edit-button[type=button]", "Edit Orders") |> render_click()
+    assert has_element?(view, "#team-3-hero-bar select[aria-label$=' priority']")
+    assert has_element?(view, "#team-3-hero-bar button[type=submit]", "Save")
+    assert has_element?(view, "#hero-bar #edit-button")
+    assert has_element?(view, "#team-2-hero-bar #team-2-edit-button")
+
+    view |> element("#team-3-cancel-orders-button") |> render_click()
+    refute has_element?(view, "#team-3-hero-bar select")
+    assert TeamRuns.get!(scope, record.id).lock_version == record.lock_version
+
+    view |> element("#team-3-edit-button") |> render_click()
+    order = Enum.reverse(before.heroes[3].hero.skill_order)
+    priorities = order |> Enum.with_index(1) |> Map.new()
+    view |> element("#team-3-hero-bar form") |> render_submit(%{"skill_order" => priorities, "item_order" => %{}})
+    assert has_element?(view, "#team-3-edit-button")
+    after_edit = TeamRuns.state(TeamRuns.get!(scope, record.id))
+    assert after_edit.heroes[3].hero.skill_order == order
+    assert after_edit.heroes[1].hero.skill_order == before.heroes[1].hero.skill_order
   end
 
   test "all hero views and target artwork preload, and switching uses only client commands", %{
@@ -582,7 +635,30 @@ defmodule MobaWeb.V2.TeamLiveTest do
     assert Enum.count(view |> render() |> LazyHTML.from_fragment() |> LazyHTML.query("#team-targets .training-target")) ==
              3
 
-    for id <- before.order do
+    party =
+      view
+      |> element("#training-party[data-mode='camp']")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#training-party")
+      |> LazyHTML.attribute("data-units")
+      |> hd()
+      |> Jason.decode!()
+
+    assert Enum.map(party, & &1["code"]) == Enum.map(TeamTraining.team(before), & &1.hero.avatar.code)
+
+    for {id, index} <- Enum.with_index(before.order) do
+      name = before.heroes[id].hero.avatar.name
+      panel = "#team-hero-panel-#{id}"
+
+      assert has_element?(view, "#team-select-#{id}[data-slot='#{index}'][aria-controls='team-hero-panel-#{id}']", name)
+      assert has_element?(view, "#{panel} #formation-#{id}[data-selected='#{index}']", name)
+      assert has_element?(view, "#{panel} .camp-team-heading", "Your team")
+      assert has_element?(view, "#{panel} .camp-opponent-heading", "Choose an opponent")
+      assert has_element?(view, "#{panel} .hero-bar[role=region][aria-label='#{name} · Stats, skills and inventory']")
+      assert has_element?(view, "#{panel} .hud-build .loadout-label", "Skills")
+      assert has_element?(view, "#{panel} .hud-inventory .loadout-label", "Items")
+
       commands =
         view
         |> element("#team-select-#{id}")
@@ -606,7 +682,7 @@ defmodule MobaWeb.V2.TeamLiveTest do
 
         assert has_element?(
                  view,
-                 "link[rel=preload][as=image][href='#{MobaWeb.V2.Components.GameHelpers.background_url(target.defender.avatar)}']"
+                 "link[rel=preload][as=image][href='#{MobaWeb.V2.Components.GameHelpers.training_background_url(target.defender.avatar)}']"
                )
       end
     end
@@ -890,6 +966,9 @@ defmodule MobaWeb.V2.TeamLiveTest do
     end
 
     assert has_element?(battle, "#training-battle-result[data-result=victory]")
+    assert has_element?(battle, "#training-battle-result.is-stage-victory .victory-crest")
+    assert has_element?(battle, "#training-battle-result .victory-summary", "You defeated")
+    refute has_element?(battle, "#league-promoted-emblem")
     assert has_element?(battle, "#training-battle-result .team-result-spoils", "+#{target.reward} Gold")
     assert has_element?(battle, "#training-battle-result .team-result-spoils", "+#{target.reward} XP")
     refute has_element?(battle, "#training-battle-result .league-outcome-eyebrow")
@@ -1016,8 +1095,13 @@ defmodule MobaWeb.V2.TeamLiveTest do
 
     e = TeamTraining.active_encounter(TeamRuns.state(record))
     {:ok, view, _} = live(conn, TrainingEncounters.path(e, 1))
+    choices = "#training-#{e.id}-1-choices-0-true[phx-update=ignore] #attack-button"
+    assert has_element?(view, choices)
+    render_hook(view, "battle-speed", %{"speed" => "fast"})
+    assert has_element?(view, choices)
     assert has_element?(view, "#battle-bar #attack-button[data-hero='1']:not([disabled])")
     view |> element("#combat-stage") |> render_hook("next-turn", %{"hero_id" => "1", "skill_id" => "", "item_id" => ""})
+    refute has_element?(view, choices)
 
     assert has_element?(
              view,
@@ -1026,15 +1110,7 @@ defmodule MobaWeb.V2.TeamLiveTest do
 
     refute has_element?(view, ".battle-passive-turn")
 
-    scene =
-      view
-      |> element("#combat-stage")
-      |> render()
-      |> LazyHTML.from_fragment()
-      |> LazyHTML.query("#combat-stage")
-      |> LazyHTML.attribute("data-scene")
-      |> hd()
-      |> Jason.decode!()
+    scene = combat_scene(view)
 
     view
     |> element("#combat-stage")
@@ -1068,14 +1144,7 @@ defmodule MobaWeb.V2.TeamLiveTest do
     assert has_element?(view, "#attack-button[data-hero='1'][disabled]")
 
     frame = fn ->
-      view
-      |> element("#combat-stage")
-      |> render()
-      |> LazyHTML.from_fragment()
-      |> LazyHTML.query("#combat-stage")
-      |> LazyHTML.attribute("data-scene")
-      |> hd()
-      |> Jason.decode!()
+      combat_scene(view)
       |> get_in(["trainingPlayback", "frame"])
     end
 
@@ -1198,15 +1267,7 @@ defmodule MobaWeb.V2.TeamLiveTest do
     {:ok, view, _} = live(conn, path)
     assert has_element?(view, "#attack-button[data-hero='3'][disabled]")
 
-    scene =
-      view
-      |> element("#combat-stage")
-      |> render()
-      |> LazyHTML.from_fragment()
-      |> LazyHTML.query("#combat-stage")
-      |> LazyHTML.attribute("data-scene")
-      |> hd()
-      |> Jason.decode!()
+    scene = combat_scene(view)
 
     view
     |> element("#combat-stage")
@@ -1385,6 +1446,7 @@ defmodule MobaWeb.V2.TeamLiveTest do
     {:ok, view, _} = live(conn, "/training")
     assert has_element?(view, "#training-ascent-status", "Roshan awaits")
     assert has_element?(view, "#roshan-challenge[data-attempt='1']")
+    assert has_element?(view, "#roshan-challenge .formation[data-mode=boss]")
     assert has_element?(view, "#roshan-title", "Roshan")
     assert has_element?(view, "#roshan-health[aria-valuenow='#{boss.hp}'][aria-valuemax='#{boss.hp}']")
     assert has_element?(view, "#roshan-challenge .roshan-abilities img")
@@ -1406,6 +1468,13 @@ defmodule MobaWeb.V2.TeamLiveTest do
     assert [roshan] = pending.dire
     assert roshan.hero.name == "Roshan"
     assert roshan.hp == boss.hp
+
+    {:ok, battle, _} = live(conn, TrainingEncounters.path(encounter, 1))
+
+    scene = combat_scene(battle)
+
+    assert length(scene["lineups"]["left"]) == 3
+    assert [%{"state" => "current", "avatar" => "Roshan"}] = scene["lineups"]["right"]
   end
 
   test "Roshan retries show retained health and wait for pending teammate skill points", %{
@@ -1505,11 +1574,23 @@ defmodule MobaWeb.V2.TeamLiveTest do
            )
 
     refute has_element?(first_battle, "#training-battle-step-1")
+    refute has_element?(first_battle, "#training-battle-result.is-promoted")
 
     {:ok, second_battle, _} = live(conn, TrainingEncounters.path(e, 2))
+    assert has_element?(second_battle, "#training-battle-result.is-stage-victory .victory-crest")
+
+    assert has_element?(
+             second_battle,
+             "#training-battle-result .league-stage-cleared",
+             "#{first_enemy.hero.avatar.name} defeated"
+           )
+
     assert has_element?(second_battle, "#team-opponent-step-#{first_enemy.id}[data-state=defeated][aria-disabled=true]")
     assert has_element?(second_battle, "#team-opponent-step-#{second_enemy.id}[data-state=next][aria-disabled=false]")
     {:ok, last_battle, _} = live(conn, TrainingEncounters.path(e, length(e.battles)))
+    assert has_element?(last_battle, "#training-battle-result.is-promoted[data-league='1'] #league-promoted-emblem")
+    assert has_element?(last_battle, "#training-result-title", "Silver reached")
+    refute has_element?(last_battle, "#training-battle-result.is-stage-victory")
     assert has_element?(last_battle, "#training-battle-result .league-stage-cleared", "cleared · You Win")
 
     assert Enum.count(
@@ -1761,5 +1842,16 @@ defmodule MobaWeb.V2.TeamLiveTest do
 
     assert first_id == to_string(first["avatar"])
     assert second_id == to_string(second["avatar"])
+  end
+
+  defp combat_scene(view) do
+    view
+    |> element("#combat-stage")
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("#combat-stage")
+    |> LazyHTML.attribute("data-scene")
+    |> hd()
+    |> Jason.decode!()
   end
 end

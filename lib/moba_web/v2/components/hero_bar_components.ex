@@ -1,6 +1,7 @@
 defmodule MobaWeb.V2.Components.HeroBarComponents do
   use Phoenix.Component
 
+  import MobaWeb.CoreComponents, only: [icon: 1]
   import MobaWeb.V2.Components.GameComponents, only: [hero_stat_group: 1, forged_inset: 1]
 
   alias Moba.Game
@@ -15,6 +16,7 @@ defmodule MobaWeb.V2.Components.HeroBarComponents do
   attr :editing, :boolean, required: true
   attr :show_build, :boolean, required: true
   attr :show_shop, :boolean, required: true
+  attr :training, :boolean, default: false
   attr :preview, :boolean, default: false
   attr :event_target, :any, default: nil
   attr :reorderable, :boolean, default: false
@@ -33,6 +35,14 @@ defmodule MobaWeb.V2.Components.HeroBarComponents do
 
   def hero_bar(assigns) do
     assigns |> assign(:orders_form, to_form(%{}, as: :orders)) |> hero_bar_template()
+  end
+
+  defp hero_portrait(hero, true), do: GH.training_portrait_url(hero.avatar)
+  defp hero_portrait(hero, false), do: GH.image_url(hero.avatar)
+
+  defp hero_artwork(hero, training) do
+    url = if training, do: GH.training_background_url(hero), else: GH.background_url(hero)
+    "<img src='#{url}' style='max-width:500px'/>"
   end
 
   def open_shop_item(socket, hero, code, id_prefix \\ "") do

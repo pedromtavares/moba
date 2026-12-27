@@ -1,7 +1,9 @@
+<% boss = @roshan && TeamTraining.roster_alive?(@run) %>
 <section
   id={"team-hero-panel-#{@selected.id}"}
   class={[
     "team-hero-panel",
+    (!boss || @show_shop) && "has-team-camp",
     @selected.id != @initial_hero && "d-none",
     @selected.hero.skill_levels_available > 0 && "has-pending-skill-points"
   ]}
@@ -57,6 +59,14 @@
       </button>
     </:reward_controls>
   </TrainingComponents.training_header>
+  <h2
+    :if={!boss || @show_shop}
+    class="camp-heading camp-team-heading"
+    id={"formation-#{@selected.id}"}
+    data-selected={Enum.find_index(@run.order, &(&1 == @selected.id))}
+  >
+    <.icon name="game-team" /> Your team <span class="sr-only"> ·  {@selected.hero.avatar.name} selected</span>
+  </h2>
 
   <section
     :if={TeamTraining.dead?(@selected)}
@@ -184,7 +194,7 @@
     id={GH.dom_id(@id_prefix, "team-max-level-panel")}
     class="team-max-level-panel"
     aria-labelledby={GH.dom_id(@id_prefix, "team-max-level-title")}
-    style={"--team-max-art: url(#{GH.background_url(@selected.hero)})"}
+    style={"--team-max-art: url(#{GH.training_background_url(@selected.hero)})"}
   >
     <span class="team-eyebrow">Level {@selected.hero.level} · MAX</span>
     <h2 id={GH.dom_id(@id_prefix, "team-max-level-title")}>{@selected.hero.avatar.name} has reached max level.</h2>
@@ -196,11 +206,15 @@
     </p>
   </section>
   <%= if @run.turns_left > 0 && TeamTraining.can_battle_target?(@selected) do %>
+    <h2 class="camp-heading camp-opponent-heading" id={GH.dom_id(@id_prefix, "camp-opponent-title")}>
+      <.icon name="game-swords" /> Choose an opponent
+    </h2>
     <div
-      class="row d-flex align-items-center targets team-targets"
+      class="targets team-targets"
+      role="region"
+      aria-labelledby={GH.dom_id(@id_prefix, "camp-opponent-title")}
       id={GH.dom_id(@id_prefix, "team-targets")}
       data-hero={@run.selected}
-      style={"--team-target-count: #{length(@run.targets[@run.selected])}"}
     >
       <MobaWeb.V2.TrainingLive.target
         :for={target <- @run.targets[@run.selected]}
@@ -215,7 +229,7 @@
     </div>
   <% end %>
   <TrainingComponents.boss_challenge
-    :if={@roshan && TeamTraining.roster_alive?(@run)}
+    :if={boss}
     boss={@roshan.hero}
     current_hp={@roshan.hp}
     max_hp={Moba.Game.Training.Loadouts.max_hp(@roshan)}
@@ -226,6 +240,7 @@
   />
   <.hero_bar
     :if={@run.phase == :playing}
+    training
     preview={true}
     reorderable={true}
     forge_enabled={true}
@@ -252,6 +267,7 @@
         id={GH.dom_id(@id_prefix, "team-auto-buy")}
         class="team-auto-buy"
         type="button"
+        aria-label="Auto-buy items"
         phx-click="auto-buy"
         phx-value-hero_id={@selected.id}
         role="switch"

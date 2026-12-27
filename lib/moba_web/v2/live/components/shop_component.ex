@@ -40,6 +40,7 @@ defmodule MobaWeb.V2.ShopComponent do
         current_player: hero.player,
         reorderable: Map.get(assigns, :reorderable, false),
         forge_enabled: Map.get(assigns, :forge_enabled, false),
+        workshop: Map.get(assigns, :workshop, false),
         event_target: Map.get(assigns, :event_target),
         id_prefix: Map.get(assigns, :id_prefix, ""),
         hero_id: Map.get(assigns, :hero_id)

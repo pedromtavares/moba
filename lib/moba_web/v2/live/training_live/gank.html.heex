@@ -1,6 +1,8 @@
 <%= if show_league_challenge?(@current_hero) do %>
   <% next = next_league(@current_hero) %>
-  <%= if !@preview do %>
+  <%= if @preview do %>
+    <MobaWeb.V2.Components.GameComponents.training_camp id="solo-formation" heroes={[@current_hero]} />
+  <% else %>
     <div class="row mt-2">
       <div class="col text-center">
         <div class="card-box mb-0 pt-2 p-1">
@@ -62,10 +64,25 @@
 <% end %>
 
 <%= if @current_hero.pve_current_turns > 0 do %>
-  <div class="row mt-2">
+  <% opponents = display_targets(@targets, @preview) %>
+  <div class={["row mt-2", @preview && "solo-expedition"]}>
+    <MobaWeb.V2.Components.GameComponents.training_camp :if={@preview} id="solo-formation" heroes={[@current_hero]} />
+    <nav :if={@preview && length(opponents) > 3} id="opponent-roster" aria-label="Scout opponents">
+      <span>{length(opponents)} opponents</span>
+      <button
+        :for={{target, index} <- Enum.with_index(opponents, 1)}
+        id={"scout-#{target.id}"}
+        type="button"
+        aria-label={"Scout #{target.defender.avatar.name}, #{index} of #{length(opponents)}"}
+        aria-controls={"training-target-#{target.id}"}
+        aria-pressed={to_string(index == 1)}
+      >
+        <img src={GH.training_portrait_url(target.defender.avatar)} alt="" />
+      </button>
+    </nav>
     <div class="col">
-      <div class="row d-flex align-items-center targets">
-        <%= for target <- display_targets(@targets, @preview) do %>
+      <div class="targets" id="solo-targets" role="region" aria-label="Choose an opponent">
+        <%= for target <- opponents do %>
           <.target target={target} targets={@targets} current_hero={@current_hero} />
         <% end %>
       </div>

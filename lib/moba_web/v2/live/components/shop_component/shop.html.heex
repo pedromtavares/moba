@@ -8,7 +8,23 @@
   data-recipe-count={@transmute && ingredients_count_for(@transmute)}
   data-forging={to_string(@forging)}
 >
-  <img class="shop-backdrop" src={GH.background_url(@current_hero)} alt="" aria-hidden="true" />
+  <img
+    class="shop-backdrop"
+    src={if @workshop, do: GH.training_background_url(@current_hero), else: GH.background_url(@current_hero)}
+    alt=""
+    aria-hidden="true"
+  />
+  <div
+    :if={@workshop}
+    id={GH.dom_id(@id_prefix, "workshop")}
+    class="formation"
+    phx-hook="Formation"
+    phx-update="ignore"
+    data-mode="shop"
+    data-units={Jason.encode!(if @detail_item && !@forging, do: [%{code: @detail_item.code}], else: [])}
+    aria-hidden="true"
+  >
+  </div>
   <header class="shop-heading">
     <div class="shop-heading-copy">
       <h2 id={GH.dom_id(@id_prefix, "shop-title")}>

@@ -5,11 +5,14 @@ defmodule MobaWeb.V2.Components.CombatScene do
   alias MobaWeb.V2.Components.TooltipComponents, as: TT
   alias Moba.Game.Items
   @generic_effects ~w(stunned silenced disarmed invulnerable physically_invulnerable charging evade)
+  @training_statuses ~w(stunned silenced disarmed evaded miss charging invulnerable physically_invulnerable
+                        inneffectable immortal executed null_armor undisarmable)a
 
   def build(battle, initial, next_turn, player) do
     initial = initial || next_turn
     last = List.last(battle.turns) || initial
     resources = resources(next_turn, battle.turns)
+    training? = battle.type in ["pve", "league"]
 
     units =
       for {side, hero, owner} <- [
@@ -24,8 +27,9 @@ defmodule MobaWeb.V2.Components.CombatScene do
           id: hero.id,
           name: hero.name,
           avatar: hero.avatar.name,
-          art: GH.background_url(hero),
-          portrait: GH.image_url(hero.avatar),
+          code: hero.avatar.code,
+          art: if(training?, do: GH.training_background_url(hero), else: GH.background_url(hero)),
+          portrait: if(training?, do: GH.training_portrait_url(hero.avatar), else: GH.image_url(hero.avatar)),
           level: battler.level,
           build: build_details(hero, prepared, battle),
           you: not is_nil(owner) && player && player.id == owner
@@ -148,13 +152,14 @@ defmodule MobaWeb.V2.Components.CombatScene do
     action = if turn.item, do: "#{skill.name} + #{GH.item_display_name(turn.item)}", else: skill.name
     descriptions = Moba.Engine.effect_descriptions(turn)
 
-    %{
+    event = %{
       number: turn.number,
       actor: actor,
       target: target,
       name: turn.attacker.name,
       skill: if(turn.attacker.stunned, do: "Cannot act", else: action),
       code: skill.code,
+      ultimate: Map.get(skill, :ultimate, false),
       image: GH.image_url(skill),
       damage: max(round(turn.defender.damage || 0), loss),
       tooltip: tooltip(action, Enum.map_join(descriptions, "\n", &elem(&1, 1))),
@@ -171,6 +176,110 @@ defmodule MobaWeb.V2.Components.CombatScene do
           true -> "#{turn.attacker.name} used #{action}"
         end
     }
+
+    if battle.type in ["pve", "league"] do
+      Map.merge(event, %{
+        cues: training_cues(turn, actor, target, skill.code, resources),
+        signals: training_signals(turn, previous, actor, target)
+      })
+    else
+      event
+    end
+  end
+
+  # Control effects stay on the battler until that hero's next action. Sound
+  # them on application only, after immunity and dispels have been resolved.
+  defp training_signals(turn, previous, actor, target) do
+    applied =
+      for {side, battler} <- [{actor, turn.attacker}, {target, turn.defender}],
+          prior = find_battler(previous, battler.hero_id, battler.player_id),
+          field <- @training_statuses,
+          Map.get(battler, field),
+          turn.number == 1 || !Map.get(prior, field) do
+        %{side: side, code: Atom.to_string(field)}
+      end
+
+    interrupted =
+      (turn.attacker.stunned || turn.attacker.silenced) &&
+        Enum.any?(turn.attacker.effects, &(&1["key"] in [:charging, "charging"] && &1["value"] == false))
+
+    if interrupted, do: [%{side: actor, code: "interrupted"} | applied], else: applied
+  end
+
+  # The text log groups both heroes together and omits some effect keys.
+  # Retain the source of passive and delayed animations before that grouping.
+  defp training_cues(turn, actor, target, primary, resources) do
+    cues =
+      for {side, battler} <- [{actor, turn.attacker}, {target, turn.defender}],
+          %{"resource" => code, "key" => key} = effect <- battler.effects,
+          !effect["paused"] && !effect["resumed"],
+          {source, phase} <- [training_cue(code, to_string(key), side, actor, target, primary)],
+          # An item such as Dagon can also change damage type during a copied spell.
+          phase != :repeat || is_struct(resources[code], Moba.Game.Schema.Skill),
+          uniq: true do
+        %{side: source, code: code, phase: phase}
+      end
+
+    # Refreshing a bleed can also deal damage during the same turn.
+    Enum.reject(cues, &(&1.phase == :pulse && %{&1 | phase: :trigger} in cues))
+  end
+
+  defp training_cue(code, key, side, actor, target, primary) do
+    case {code, key} do
+      {"battle_trance", "immortal"} ->
+        {side, :trigger}
+
+      {"phase_shift", "invulnerable"} ->
+        {target, :trigger}
+
+      {"counter_helix", "damage"} ->
+        {target, :trigger}
+
+      {"boss_spell_block", "inneffectable"} ->
+        {target, :trigger}
+
+      {"boss_bash", "stunned"} ->
+        {actor, :trigger}
+
+      {"boss_ult", "battle_armor"} ->
+        {actor, :trigger}
+
+      {"coup", "turn_armor"} ->
+        {actor, :trigger}
+
+      {"jinada", "turn_armor"} ->
+        {actor, :trigger}
+
+      {"feast", "hp_regen"} ->
+        {actor, :trigger}
+
+      {"fiery_soul", "battle_power"} ->
+        {actor, :trigger}
+
+      {"fury_swipes", "debuffs"} ->
+        {actor, :trigger}
+
+      {"borrowed_time", "hp_regen"} ->
+        {target, :trigger}
+
+      {"rupture", "damage"} when side == actor ->
+        {target, :trigger}
+
+      {trap, "damage"} when trap in ~w(dream_coil remote_mines psionic_trap) ->
+        {actor, :release}
+
+      {^primary, _} ->
+        nil
+
+      {_, "damage_type"} when primary in ~w(spell_steal rearm) ->
+        {actor, :repeat}
+
+      {pulse, "damage"} when pulse in ~w(pulse_nova elder_dragon_form doom fury_swipes shadow_word) ->
+        {actor, :pulse}
+
+      _ ->
+        nil
+    end
   end
 
   defp resources(next_turn, turns) do
@@ -230,6 +339,7 @@ defmodule MobaWeb.V2.Components.CombatScene do
       mp: max(0, min(round(battler.current_mp), battler.total_mp)),
       maxMp: max(battler.total_mp, 0),
       cooldowns: display_cooldowns(battler),
+      delayed: battler.delayed_skill_code || (battler.delayed_skill && battler.delayed_skill.code),
       statuses: %{
         stunned: battler.stunned || false,
         silenced: battler.silenced || false,

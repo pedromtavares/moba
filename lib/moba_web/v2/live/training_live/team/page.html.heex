@@ -22,11 +22,22 @@
   <main
     :if={@run}
     id="team-training-page"
-    class={["training", "team-training", @run.phase == :playing && "content-with-hero-bar"]}
+    class={[
+      "training",
+      "team-training",
+      @run.phase == :playing && "content-with-hero-bar",
+      @show_shop && "is-shopping"
+    ]}
   >
     <link :for={art <- team_artwork(@run)} rel="preload" as="image" href={art} />
     <%= cond do %>
       <% @run.phase == :playing -> %>
+        <MobaWeb.V2.Components.GameComponents.formation
+          id="training-party"
+          mode="camp"
+          heroes={Enum.map(TeamTraining.team(@run), & &1.hero)}
+          selected={Enum.find_index(@run.order, &(&1 == @initial_hero))}
+        />
         <.hero_panel
           :for={hero <- TeamTraining.team(@run)}
           record={@record}
@@ -93,6 +104,11 @@
         </TrainingComponents.training_header>
 
         <% e = TeamTraining.active_encounter(@run) %>
+        <MobaWeb.V2.Components.GameComponents.training_camp
+          id="waiting-party"
+          heroes={Enum.map(TeamTraining.team(@run), & &1.hero)}
+          selected={Enum.find_index(@run.order, &(&1 == @selected.id))}
+        />
         <section class="team-pending training-pending" id="team-pending">
           <.icon name="game-swords" />
           <div>
@@ -113,7 +129,7 @@
     <div :if={@run.phase == :playing} id="hero-team-tabs" class="hud-team-roster">
       <div id="team-hero-selector" class="team-hero-selector" role="tablist" aria-label="Training roster">
         <button
-          :for={h <- TeamTraining.team(@run)}
+          :for={{h, index} <- Enum.with_index(TeamTraining.team(@run))}
           id={"team-select-#{h.id}"}
           type="button"
           phx-click={select_hero(h.id)}
@@ -122,13 +138,15 @@
           aria-pressed={to_string(@initial_hero == h.id)}
           aria-controls={"team-hero-panel-#{h.id}"}
           aria-keyshortcuts={to_string(h.id)}
+          data-slot={index}
           data-battle-guide={if @battle_guide_hero == h.id, do: ""}
           title={if TeamTraining.dead?(h), do: "#{h.hero.avatar.name} · Buyback required", else: h.hero.avatar.name}
           data-dead={to_string(TeamTraining.dead?(h))}
         >
-          <img src={GH.image_url(h.hero.avatar)} alt={h.hero.avatar.name} />
+          <img src={GH.training_portrait_url(h.hero.avatar)} alt="" />
           <kbd class="team-tab-hotkey" aria-hidden="true">{h.id}</kbd>
           <span>
+            <span class="team-tab-role">{String.capitalize(h.hero.avatar.role)}</span>
             <strong>{h.hero.avatar.name}</strong><small class={
               Loadouts.max_level?(h.hero) && !TeamTraining.dead?(h) && "team-tab-max"
             }>{tab_level(h)}</small>
@@ -136,7 +154,11 @@
           <b
             :if={h.hero.skill_levels_available > 0}
             class="team-tab-skill-points"
-            aria-label={"#{h.hero.skill_levels_available} skill points"}
+            aria-label={
+              if h.hero.skill_levels_available == 1,
+                do: "1 skill point",
+                else: "#{h.hero.skill_levels_available} skill points"
+            }
           >
             +{h.hero.skill_levels_available}
           </b>
@@ -148,6 +170,7 @@
           class="skill-guidance-arrow max-level-hero-arrow"
           data-max-guide-from={from}
           data-max-guide-to={to}
+          data-guide-slot={Enum.find_index(@run.order, &(&1 == to)) + 1}
           style={"left: #{(to - 0.5) * 100 / 3}%"}
           aria-hidden="true"
         >
@@ -156,6 +179,7 @@
           :if={@battle_guide_hero}
           id={"first-battle-hero-arrow-#{@battle_guide_hero}"}
           class="skill-guidance-arrow first-battle-hero-arrow"
+          data-guide-slot={Enum.find_index(@run.order, &(&1 == @battle_guide_hero)) + 1}
           style={"left: #{(@battle_guide_hero - 0.5) * 100 / 3}%"}
           aria-hidden="true"
         >
@@ -164,6 +188,7 @@
           :if={@onboarding_guest && @skill_guide_hero}
           id="league-hero-skill-arrow"
           class="skill-guidance-arrow league-hero-skill-arrow"
+          data-guide-slot={Enum.find_index(@run.order, &(&1 == @skill_guide_hero.id)) + 1}
           style={"left: #{(@skill_guide_hero.id - 0.5) * 100 / 3}%"}
           aria-hidden="true"
         >

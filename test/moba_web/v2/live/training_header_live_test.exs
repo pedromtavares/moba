@@ -71,6 +71,7 @@ defmodule MobaWeb.V2.TrainingHeaderLiveTest do
     assert has_element?(view, "#training-ascent-status", "Battle in progress")
     refute has_element?(view, ".training-header #show-farm-tabs")
     refute has_element?(view, ".training-header #training-refresh-targets")
+    assert has_element?(view, "#solo-formation[data-mode=camp]")
     assert has_element?(view, "#resume-pending-battle[href='/battles/#{battle.id}']", "Resume battle")
   end
 
@@ -114,6 +115,7 @@ defmodule MobaWeb.V2.TrainingHeaderLiveTest do
     refute has_element?(view, "#farm-activity")
     {:ok, ready, _} = live(conn, "/training")
     assert has_element?(ready, "#training-ascent.is-challenge-stage")
+    assert has_element?(ready, "#solo-formation[phx-hook=Formation][data-mode=camp]")
     refute has_element?(ready, "#farm-tab-battle, #farm-tab-meditation, #farm-tab-mine, #show-farm-tabs")
     assert has_element?(ready, "#training-ascent-status", "Silver challenge unlocked")
     assert has_element?(ready, ".ascent-turns[aria-label='5 of 5 turns spent']")

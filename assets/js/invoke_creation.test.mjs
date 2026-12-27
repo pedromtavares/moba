@@ -11,23 +11,27 @@ function draft(startPage, picked = 0) {
   const avatars = ['juggernaut', 'lina', 'tusk'].map(id => ({id, code: id, name: id, role: id}));
   const builds = Object.fromEntries(avatars.map(avatar => [avatar.role, [{skills: [`${avatar.id}-a`, 'b', 'c']}]]));
   const panel = {getAnimations: () => [], getBoundingClientRect: () => ({})};
-  const button = {disabled: false, focus() {}};
+  const button = {disabled: false, focus() { this.focused = true; }};
   const ui = Object.assign(Object.create(InvokeCreation.prototype), {
     data: {avatars, builds, named: false},
     state: {avatar: avatars[picked].id, skills: ['custom-a', 'custom-b', 'custom-c'], custom: true, preset: null},
     picks: avatars.slice(0, picked).map(avatar => ({avatar: avatar.id, skills: builds[avatar.role][0].skills, preset: 0})),
-    draft: {}, draftAction: startPage ? button : null,
+    draft: {querySelector: selector => selector === '#team-draft-begin' ? button : null},
+    draftAction: startPage ? button : null,
     hook: {}, el: {querySelector: selector => selector === '.invoke-build-panel' ? panel : button},
     renderDraft() {}, render() { this.renderedState = this.state; },
-    save() { this.savedState = this.state; }, focusSelectedHero() {}
+    save() { this.savedState = this.state; }, focusSelectedHero() { this.heroFocused = true; }
   });
   return {ui, button};
 }
 
 for (const startPage of [false, true]) {
-  test(`${startPage ? '/start' : '/new'} closes custom builds after every roster pick and preserves the picked skills`, () => {
+  test(`${startPage ? '/start' : '/new'} keeps custom skills and focuses the next mobile draft action`, t => {
+    const prior = globalThis.window;
+    globalThis.window = {innerWidth: 390};
+    t.after(() => { globalThis.window = prior; });
     for (let picked = 0; picked < 3; picked++) {
-      const {ui} = draft(startPage, picked);
+      const {ui, button} = draft(startPage, picked);
       const skills = [...ui.state.skills];
       const avatar = ui.state.avatar;
       ui.create();
@@ -38,6 +42,8 @@ for (const startPage of [false, true]) {
       assert.equal(ui.state.avatar, ui.data.avatars[Math.min(picked + 1, 2)].id);
       assert.equal(ui.state.preset, 0);
       assert.deepEqual(ui.state.skills, ui.data.builds[ui.state.avatar][0].skills);
+      assert.equal(!!ui.heroFocused, picked < 2);
+      assert.equal(!!button.focused, picked === 2);
     }
   });
 }

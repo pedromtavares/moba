@@ -172,6 +172,7 @@ defmodule MobaWeb.V2.BattleLiveTest do
     {:ok, view, _} = live(conn, "/battles/#{battle.id}")
 
     assert has_element?(view, "#league-challenge-result.is-stage-victory h3", "Victory")
+    assert has_element?(view, "#league-challenge-result .victory-crest")
     assert has_element?(view, "#league-challenge-result .league-stage-cleared", "Battle 1 cleared")
     refute has_element?(view, "#league-challenge-result .league-outcome-description")
     assert has_element?(view, "#league-challenge-step-1[data-state=complete]", "Cleared")

@@ -87,6 +87,7 @@ test('arrows inspect items immediately; Space activates actions and skips unavai
     getClientRects: () => [{}], getAttribute: name => ({'aria-pressed': String(selected), 'aria-disabled': String(unavailable),
       'phx-click': id.includes('item') ? 'select-inventory' : 'select-category', 'phx-value-code': id,
       'phx-value-rarity': id, 'phx-target': '7'})[name],
+    scrollIntoView({block}) { this.scrolled = block; },
     focus() { state.focused = this; }, click() { this.clicks++; }
   });
   const inventory = button('inventory', true), item = button('inventory-item');
@@ -101,6 +102,7 @@ test('arrows inspect items immediately; Space activates actions and skips unavai
   state.press('ArrowDown'); assert.equal(state.focused, boots);
   assert.equal(state.inspected.at(-1).params.code, boots.id);
   state.press('ArrowDown'); assert.equal(state.focused, rareItem);
+  assert.equal(rareItem.scrolled, 'nearest');
   state.press('ArrowDown'); assert.equal(state.focused, item);
   const buy = button('buy');
   state.actions = [buy];

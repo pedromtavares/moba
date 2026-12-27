@@ -190,7 +190,13 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
     enabled = mode != :none || automatic_turn || transition
 
     scene =
-      Map.merge(scene, %{turnDeadline: nil, fullReplay: true, trainingPlayback: %{enabled: enabled, frame: frame}})
+      Map.merge(scene, %{
+        turnDeadline: nil,
+        fullReplay: true,
+        lineups: lineups(replay, battle),
+        encounter: %{label: replay.label, duel: index},
+        trainingPlayback: %{enabled: enabled, frame: frame}
+      })
 
     hero = Enum.find([battle.attacker, battle.defender], &(&1.id == prepared.attacker.hero_id))
     can_act = active && manual_view && !automatic_turn
@@ -268,6 +274,31 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
       last_turn: List.last(battle.turns)
     )
   end
+
+  # Use the current pairing, never the final health of the saved encounter.
+  # Replays should not reveal future eliminations.
+  defp lineups(replay, battle) do
+    for {side, heroes} <- [{"left", replay.radiant}, {"right", replay.dire}], into: %{} do
+      current = Enum.find_index(heroes, &(&1.id in [battle.attacker_id, battle.defender_id]))
+
+      lineup =
+        for {unit, index} <- Enum.with_index(heroes) do
+          state =
+            cond do
+              index == current -> :current
+              index < current -> :fallen
+              true -> :reserve
+            end
+
+          %{avatar: roster_name(unit.hero), portrait: GH.training_portrait_url(unit.hero.avatar), state: state}
+        end
+
+      {side, lineup}
+    end
+  end
+
+  defp roster_name(%{avatar: %{code: "boss"}, name: name}), do: name
+  defp roster_name(hero), do: hero.avatar.name
 
   defp display_battle(battle, prepared, team) do
     attacker = display_training_hero(battle.attacker, team)

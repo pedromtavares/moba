@@ -12,6 +12,13 @@ export default class InvokeCreation {
     this.skills = new Map(this.data.skills.map(skill => [skill.id, skill]));
     this.draft = this.el.closest('#team-draft-page');
     this.draftAction = this.el.querySelector('#team-draft-begin');
+    this.viewer = this.el.querySelector('#invoke-screen');
+    this.closeup = this.viewer.querySelector('#invoke-closeup');
+    this.stage = this.el.querySelector('#summoning-circle');
+    this.viewer.onclose = () => {
+      this.viewer.before(this.stage);
+      this.hook.formation?.inspect(false);
+    };
     this.picks = restoreDraftPicks(this.data, saved?.picks ?? this.data.draft_picks);
     this.drafted = new Set(this.picks.map(pick => pick.avatar));
     const next = nextDraftAvatar(this.data.avatars, this.drafted);
@@ -31,6 +38,25 @@ export default class InvokeCreation {
       event.preventDefault();
       const type = control.dataset.invokeAction;
       if (type === 'create') return this.create();
+      if (type === 'signature') return this.openPreview();
+      if (type === 'stats') {
+        control.setAttribute('aria-expanded', String(control.getAttribute('aria-expanded') !== 'true'));
+        return;
+      }
+      if (type === 'play-preview') return this.playPreview(control);
+      if (type === 'closeup') {
+        const enabled = control.getAttribute('aria-pressed') !== 'true';
+        control.setAttribute('aria-pressed', String(enabled));
+        return this.hook.formation?.closeup(enabled);
+      }
+      if (type === 'close-preview') return this.viewer.close();
+      if (type === 'build') {
+        const tile = event.target.closest('.invoke-build-ability') || control.closest('.invoke-build').querySelector('.invoke-build-ability');
+        this.hook.formation?.preview(tile?.dataset.code);
+      }
+      if (type === 'skill' && !this.state.skills.includes(control.dataset.skillId)) {
+        this.hook.formation?.preview(this.skills.get(control.dataset.skillId)?.code);
+      }
       if (type === 'roster-page') {
         this.rosterPage += Number(control.dataset.direction);
         this.renderRoster();
@@ -89,6 +115,46 @@ export default class InvokeCreation {
     } catch (_) { /* Storage is optional. */ }
   }
 
+  // The modal borrows the draft canvas and its decoded illustrations.
+  // The buttons never dispatch pick, build or battle actions.
+  openPreview() {
+    const avatar = this.data.avatars.find(avatar => avatar.id === this.state.avatar);
+    this.hook.hideTooltips?.();
+    this.viewer.querySelector('#invoke-screen-title').textContent = avatar.name;
+    this.viewer.querySelector('[data-preview-portrait]').src = avatar.portrait;
+    const template = this.viewer.querySelector('#invoke-preview-ability').content.firstElementChild;
+    const bar = this.viewer.querySelector('.invoke-preview-bar');
+    this.abilities = [...this.state.skills.map(id => this.skills.get(id)),avatar.ultimate];
+    bar.replaceChildren(...this.abilities.map((skill,i) => {
+      const button = template.cloneNode(true);
+      button.id = 'invoke-try-' + skill.code;
+      button.dataset.index = i;
+      button.setAttribute('aria-label', 'Play ' + skill.name);
+      button.querySelector('img').src = skill.image;
+      button.querySelector('span').textContent = skill.name;
+      return button;
+    }));
+    this.viewer.prepend(this.stage);
+    this.viewer.showModal();
+    this.hook.formation.inspect(true);
+    this.playPreview(bar.lastElementChild);
+  }
+
+  playPreview(button) {
+    this.closeup.setAttribute('aria-pressed', 'false');
+    const index = Number(button.dataset.index);
+    const skill = this.abilities[index];
+    const ultimate = index === this.abilities.length - 1;
+    for (const node of button.parentNode.children) {
+      node.setAttribute('aria-pressed', String(node === button));
+    }
+    const type = ultimate ? 'Ultimate' : 'Skill';
+    this.viewer.querySelector('[data-preview-type]').textContent = skill.passive ? type+' · Passive' : type;
+    this.viewer.querySelector('[data-preview-name]').textContent = skill.name;
+    this.viewer.querySelector('[data-preview-summary]').textContent = skill.summary;
+    this.hook.formation.preview(skill.code, ultimate, skill.name);
+  }
+
   change(action) {
     const previous = this.state;
     this.state = selectBuild(previous, action, this.data);
@@ -102,7 +168,8 @@ export default class InvokeCreation {
     this.save();
     if (previous.custom !== this.state.custom) {
       if (this.draftAction) this.el.querySelector(this.state.custom ? '#back-to-builds-button' : '#custom-build-button').focus({preventScroll: true});
-      else this.el.scrollIntoView({block: 'start'});
+      if (window.innerWidth < 640) panel.scrollIntoView({block: 'nearest'});
+      else if (!this.draftAction) this.el.scrollIntoView({block: 'start'});
       this.hook.measure();
       const after = panel.getBoundingClientRect();
       this.animate(panel, [
@@ -144,6 +211,7 @@ export default class InvokeCreation {
       }
       identity.querySelector('[data-invoke-description]').textContent = avatar.description;
       const ultimate = identity.querySelector('.invoke-signature');
+      ultimate.querySelector('#invoke-preview').setAttribute('aria-label', 'Preview ' + avatar.ultimate.name);
       ultimate.setAttribute('title', avatar.ultimate.tooltip);
       ultimate.querySelector('img').src = avatar.ultimate.image;
       ultimate.querySelector('strong').textContent = avatar.ultimate.name;
@@ -151,6 +219,7 @@ export default class InvokeCreation {
       if (summary) summary.textContent = avatar.ultimate.summary;
       const details = identity.querySelector('.invoke-details');
       details.id = `invoke-details-${avatar.id}`;
+      identity.querySelector('#invoke-stats-toggle').setAttribute('aria-controls', details.id);
       Object.entries(avatar.ratings).forEach(([stat, value]) => {
         const meter = details.querySelector(`.invoke-attributes [data-stat="${stat}"] [role=meter]`);
         meter.setAttribute('aria-valuenow', value);
@@ -161,7 +230,7 @@ export default class InvokeCreation {
         Object.entries(avatar.stats).forEach(([stat, value]) => { baseStats.querySelector(`[data-stat="${stat}"] dd`).textContent = value; });
         Object.entries(avatar.gains).forEach(([stat, value]) => { baseStats.querySelector(`[data-stat="${stat}"] small`).textContent = `+${value} / level`; });
       }
-      this.setArt(avatar.art);
+      this.setArt(avatar.art, avatar.code);
       this.renderBuilds(avatar);
       this.animate(identity, [{opacity: .35, transform: 'translateX(-8px)'}, {opacity: 1, transform: 'none'}], {duration: 340});
     }
@@ -251,6 +320,7 @@ export default class InvokeCreation {
         const skill = this.skills.get(id);
         if (!skill) return;
         const tile = ability.cloneNode(true);
+        tile.dataset.code = skill.code;
         const image = tile.querySelector('img');
         image.src = skill.image;
         image.alt = skill.name;
@@ -335,8 +405,8 @@ export default class InvokeCreation {
       this.picks.push({avatar: this.state.avatar, skills: [...this.state.skills], preset: this.state.custom ? null : this.state.preset});
       if (this.state.custom) this.state = selectBuild({...this.state, custom: false}, {type: 'build', index: 0}, this.data);
       this.updateDraft();
-      if (this.draftAction) {
-        if (this.picks.length === 3) this.draftAction.focus();
+      if (this.draftAction || window.innerWidth < 640) {
+        if (this.picks.length === 3) this.draft.querySelector('#team-draft-begin').focus();
         else this.focusSelectedHero();
       }
       return;
@@ -421,6 +491,8 @@ export default class InvokeCreation {
   }
 
   destroyed() {
+    this.viewer.onclose = null;
+    if (this.viewer.open) this.viewer.close();
     this.draftAction?.removeEventListener('click', this.advanceDraft);
     this.draftAction?.form?.removeEventListener('submit', this.guardDraftSubmit, true);
     this.draft?.querySelector('#team-draft-picks').removeEventListener('click', this.removePick);

@@ -5,7 +5,7 @@ defmodule MobaWeb.V2.TrainingLiveTest do
   test "orders all-hard targets by level and preserves mixed ordering", %{conn: conn} do
     hero = create_base_hero(%{pve_tier: 4, pve_current_turns: 3})
 
-    for level <- [22, 20, 21] do
+    for level <- [22, 20, 21, 23] do
       defender = create_base_hero() |> Game.update_hero!(%{level: level, total_gold_farm: level * 100})
       Moba.Repo.insert!(%Game.Schema.Target{attacker_id: hero.id, defender_id: defender.id, difficulty: "strong"})
     end
@@ -19,6 +19,15 @@ defmodule MobaWeb.V2.TrainingLiveTest do
     {:ok, preview, _} = live(conn, "/training")
     assert target_button_ids(preview) == expected
     assert has_element?(preview, ".targets button[data-game-fullscreen][phx-click=battle]")
+
+    scouts =
+      preview
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#opponent-roster button:not([phx-click])")
+      |> LazyHTML.attribute("aria-controls")
+
+    assert scouts == Enum.map(expected, &String.replace_prefix(&1, "gank-", "training-target-"))
 
     hd(original_targets)
     |> Game.Schema.Target.changeset(%{difficulty: "moderate"})
@@ -59,6 +68,10 @@ defmodule MobaWeb.V2.TrainingLiveTest do
       assert targets != []
 
       for target <- targets do
+        poster = "#training-target-#{target.id}"
+        assert has_element?(view, "#{poster} #opponent-#{target.id}[data-mode=rival]")
+        assert has_element?(view, "#{poster} .rival-skills img[data-toggle=tooltip][tabindex='0']")
+
         tooltip =
           document
           |> LazyHTML.query("#target-rewards-#{target.id}")
@@ -67,6 +80,7 @@ defmodule MobaWeb.V2.TrainingLiveTest do
           |> LazyHTML.from_fragment()
 
         expected = "+#{Moba.pve_battle_rewards(target.difficulty, tier)}"
+        assert has_element?(view, "#{poster} .rival-rewards", expected)
         label = %{"weak" => "Easy", "moderate" => "Medium", "strong" => "Hard"}[target.difficulty]
         assert LazyHTML.query(tooltip, "h3") |> LazyHTML.text() == "#{label} target"
         assert Enum.count(LazyHTML.query(tooltip, "header .ui-swords")) == 1
@@ -166,6 +180,7 @@ defmodule MobaWeb.V2.TrainingLiveTest do
     {:ok, view, _} = live(conn, "/training")
 
     assert has_element?(view, "#death-panel[aria-labelledby=death-title]")
+    assert has_element?(view, "#solo-formation[data-mode=camp]")
     assert has_element?(view, "#death-gold-cost", "#{price}")
     assert has_element?(view, "#death-buyback-farm-impact", "Total farm −#{price}")
     assert has_element?(view, "#buyback-hero:not([disabled])")
@@ -247,6 +262,7 @@ defmodule MobaWeb.V2.TrainingLiveTest do
     |> render_click()
 
     assert has_element?(view, "#shop-modal.d-block")
+    assert has_element?(view, "#workshop[phx-hook=Formation][phx-update=ignore][data-mode=shop]")
   end
 
   test "shop selection resets after buy and sell actions", %{conn: conn} do
@@ -268,6 +284,8 @@ defmodule MobaWeb.V2.TrainingLiveTest do
     |> element("#item-#{first_item.id}")
     |> render_click()
 
+    assert has_element?(view, "#workshop[data-units*='#{first_item.code}']")
+
     view
     |> element("#buy-button")
     |> render_click()
@@ -277,6 +295,8 @@ defmodule MobaWeb.V2.TrainingLiveTest do
     view
     |> element("#item-#{second_item.id}")
     |> render_click()
+
+    assert has_element?(view, "#workshop[data-units*='#{second_item.code}']")
 
     view
     |> element("#buy-button")
@@ -369,6 +389,8 @@ defmodule MobaWeb.V2.TrainingLiveTest do
     {:ok, first_attempt, _} = live(conn, "/training")
 
     assert has_element?(first_attempt, "#roshan-challenge[data-attempt='1']")
+    assert has_element?(first_attempt, "#boss-formation[data-mode=boss]")
+    refute has_element?(first_attempt, "#solo-formation")
     assert has_element?(first_attempt, "#roshan-title", "Roshan")
     assert has_element?(first_attempt, ".roshan-abilities img")
     assert has_element?(first_attempt, "#roshan-health[aria-valuenow='#{boss.total_hp}']")

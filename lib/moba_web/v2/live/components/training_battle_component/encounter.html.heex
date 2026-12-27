@@ -21,7 +21,14 @@
       <.play_controls {assigns} />
     </:stage_controls>
     <:actions>
-      <div :if={@manual_view} class="row battle-actions">
+      <%!-- Speed and log patches must preserve the local skill and item selection.
+            A new turn, pairing or change of control replaces the entire command. --%>
+      <div
+        :if={@manual_view}
+        id={"#{@combat_scene.id}-choices-#{@shown_turns}-#{@can_act}"}
+        phx-update={@can_act && "ignore"}
+        class="row battle-actions"
+      >
         <div class="col battle-action-side">
           <MobaWeb.V2.BattleLive.active_turn
             {assigns}

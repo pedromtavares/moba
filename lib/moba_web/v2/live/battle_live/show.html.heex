@@ -1,6 +1,11 @@
 <% log_modal? = @preview && Map.get(assigns, :log_modal, false)
 log_modal_open? = log_modal? && @show_combat_log %>
-<div id="battle-page" phx-hook="BattleContinueHotkey" data-finished={to_string(@battle.finished)}>
+<div
+  id="battle-page"
+  phx-hook="BattleContinueHotkey"
+  data-finished={to_string(@battle.finished)}
+  style={@preview && @battle.type in ["pve", "league"] && "--victory-scene: url(/images/faultline/ascent.webp)"}
+>
   <div
     :if={@preview}
     inert={log_modal_open?}

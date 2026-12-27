@@ -5,7 +5,7 @@
   current_hero={@current_hero}
   sidebar_code={@sidebar_code}
 >
-  <div class="training">
+  <div class={["training", @preview && "solo-camp"]}>
     <div :if={@preview || !@pending_battle} class="row mt-2 training-header">
       <div class="col">
         <TrainingComponents.training_header
@@ -18,6 +18,11 @@
       </div>
     </div>
 
+    <MobaWeb.V2.Components.GameComponents.training_camp
+      :if={@preview && (@pending_battle || dead?(@current_hero))}
+      id="solo-formation"
+      heroes={[@current_hero]}
+    />
     <%= if @pending_battle do %>
       <.pending_battle preview={Map.get(assigns, :preview, false)} battle={@pending_battle} />
     <% else %>
@@ -61,6 +66,7 @@
   </div>
 
   <.hero_bar
+    training={@preview}
     preview={@preview}
     reorderable={true}
     forge_enabled={Game.Items.forge_unlocked?(@current_hero)}

@@ -12,6 +12,67 @@ defmodule MobaWeb.V2.Components.GameComponents do
   alias MobaWeb.V2.Components.StatTooltip
   alias MobaWeb.V2.Components.TooltipComponents, as: TT
 
+  @skin_art Path.expand("../../../../assets/static/images/faultline/skins", __DIR__)
+  @external_resource @skin_art
+  @painted_skins @skin_art |> Path.join("*.webp") |> Path.wildcard() |> Enum.map(&Path.basename(&1, ".webp"))
+
+  # Cosmetics only belong on the completed hero. A replay still shows the
+  # hero who trained, even if the owner has since changed their skin.
+  defp painting(%{skin_id: id, skin: %{code: code}}, "victory") when not is_nil(id) and code in @painted_skins,
+    do: "skins/" <> code
+
+  defp painting(%{skin_id: id}, "victory") when not is_nil(id), do: nil
+  defp painting(hero, _mode), do: hero.avatar.code
+
+  attr :id, :string, required: true
+  attr :heroes, :list, required: true
+  attr :mode, :string, required: true
+  attr :selected, :integer, default: 0
+
+  def formation(assigns) do
+    units =
+      Enum.map(assigns.heroes, fn hero ->
+        %{
+          code: painting(hero, assigns.mode),
+          dead: hero.pve_state == "dead"
+        }
+      end)
+
+    assigns = assign(assigns, :units, units)
+
+    ~H"""
+    <div
+      id={@id}
+      class="formation"
+      phx-hook="Formation"
+      phx-update="ignore"
+      data-mode={@mode}
+      data-units={Jason.encode!(@units)}
+      data-selected={@selected}
+      aria-hidden="true"
+    >
+    </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :heroes, :list, required: true
+  attr :selected, :integer, default: 0
+
+  def training_camp(assigns) do
+    assigns = assign(assigns, :hero, Enum.fetch!(assigns.heroes, assigns.selected))
+
+    ~H"""
+    <div class="training-camp" style={"--camp-portrait: url(#{GH.training_background_url(@hero)})"}>
+      <.formation id={@id} mode="camp" heroes={@heroes} selected={@selected} />
+      <div class="camp-caption">
+        <span>{String.capitalize(@hero.avatar.role)} · Level {@hero.level}</span>
+        <strong>{@hero.avatar.name}</strong>
+      </div>
+    </div>
+    """
+  end
+
   attr :id, :string, required: true
   attr :class, :string, default: nil
   attr :avatar, :map, required: true
@@ -198,6 +259,7 @@ defmodule MobaWeb.V2.Components.GameComponents do
   attr :title, :string, default: nil
   attr :id, :string, default: nil
   attr :style, :string, default: nil
+  attr :tabindex, :integer, default: nil
 
   def skill_image(assigns) do
     ~H"""
@@ -208,6 +270,7 @@ defmodule MobaWeb.V2.Components.GameComponents do
       title={@title || TT.skill_tooltip(@skill)}
       id={@id}
       style={@style}
+      tabindex={@tabindex}
       alt={@skill.name}
     />
     """
@@ -222,6 +285,7 @@ defmodule MobaWeb.V2.Components.GameComponents do
   attr :id_prefix, :string, default: nil
   attr :id_suffix, :any, default: nil
   attr :tooltip_fun, :any, default: nil
+  attr :tabindex, :integer, default: nil
 
   def hero_skill_strip(assigns) do
     ~H"""
@@ -230,6 +294,7 @@ defmodule MobaWeb.V2.Components.GameComponents do
         :for={skill <- @skills}
         skill={skill}
         class={@image_class}
+        tabindex={@tabindex}
         title={tooltip_for(@tooltip_fun, skill, &TT.skill_tooltip/1)}
         id={dom_id(@id_prefix, skill.id, @id_suffix)}
       />
@@ -247,6 +312,7 @@ defmodule MobaWeb.V2.Components.GameComponents do
   attr :id_prefix, :string, default: nil
   attr :id_suffix, :any, default: nil
   attr :tooltip_fun, :any, default: nil
+  attr :tabindex, :integer, default: nil
 
   def hero_item_strip(assigns) do
     ~H"""
@@ -256,6 +322,7 @@ defmodule MobaWeb.V2.Components.GameComponents do
           src={GH.image_url(item)}
           class={[@image_class, !Moba.Game.Items.slot_active?(item) && "passive"]}
           data-toggle="tooltip"
+          tabindex={@tabindex}
           title={tooltip_for(@tooltip_fun, item, &TT.item_tooltip/1)}
           id={dom_id(@id_prefix, item.id, @id_suffix)}
           alt={GH.item_display_name(item)}
@@ -287,9 +354,21 @@ defmodule MobaWeb.V2.Components.GameComponents do
   slot :actions
 
   def hero_detail_portrait(assigns) do
+    assigns = assign(assigns, :painting, assigns.hero.finished_at && painting(assigns.hero, "victory"))
+
     ~H"""
     <div class="hero-detail-portrait">
-      <img class="hero-detail-art" src={GH.background_url(@hero)} alt={@hero.avatar.name} />
+      <img
+        class="hero-detail-art"
+        src={if @hero.finished_at && @hero.skin_id, do: GH.background_url(@hero), else: GH.training_background_url(@hero)}
+        alt={@hero.avatar.name}
+      />
+      <.formation
+        :if={@painting}
+        id={"laurels-#{@hero.id}"}
+        mode="victory"
+        heroes={[@hero]}
+      />
       <header class="hero-detail-identity">
         <div>
           <h2 id={@name_id}>{@name}</h2>
@@ -298,6 +377,27 @@ defmodule MobaWeb.V2.Components.GameComponents do
         <div class="hero-detail-level"><span>Level</span><strong>{@hero.level}</strong></div>
       </header>
       <div class="hero-detail-readout">
+        <div
+          :if={@painting}
+          id={"hero-poses-#{@hero.id}"}
+          class="hero-poses"
+          role="group"
+          aria-label={"#{@hero.avatar.name} illustrations"}
+          phx-update="ignore"
+        >
+          <button
+            :for={{label, index} <- Enum.with_index(["Guard", "Strike", "Impact", "Close-up"])}
+            type="button"
+            id={"hero-pose-#{@hero.id}-#{index}"}
+            aria-controls={"laurels-#{@hero.id}"}
+            aria-pressed={to_string(index == 0)}
+            aria-label={label}
+            title={label}
+            data-pose={index}
+          >
+            <span></span>
+          </button>
+        </div>
         <div id={@stats_id} class="hero-detail-stats"><.hero_stat_group hero={@hero} /></div>
         <div class="hero-detail-build" id={@build_id}>
           <.hero_skill_strip skills={@hero.skills} id_prefix={@skill_id_prefix} id_suffix={@hero.id} />
@@ -461,6 +561,60 @@ defmodule MobaWeb.V2.Components.GameComponents do
         <span :if={@show_name} class="text-xs text-faction-text-muted">{GH.league_name(@tier)}</span>
       </div>
     <% end %>
+    """
+  end
+
+  attr :tier, :integer, required: true
+
+  def promotion_crest(assigns) do
+    ~H"""
+    <div class="summit-sky" aria-hidden="true">
+      <img src="/images/faultline/ascent.webp" alt="" />
+      <i :for={n <- 1..12} style={"--leaf: #{n}"}></i>
+    </div>
+    <div class="summit-crest">
+      <.award_wings />
+      <img id="league-promoted-emblem" src={"/images/league/#{@tier}.png"} alt={Moba.leagues()[@tier]} />
+    </div>
+    """
+  end
+
+  def victory_crest(assigns) do
+    ~H"""
+    <div class="victory-crest" aria-hidden="true">
+      <.award_wings />
+      <.icon name="game-trophy" />
+    </div>
+    """
+  end
+
+  defp award_wings(assigns) do
+    ~H"""
+    <svg viewBox="0 0 640 220" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="summit-metal" x1="0" x2="0.2" y1="0" y2="1">
+          <stop stop-color="#fffbe0" />
+          <stop offset=".5" stop-color="currentColor" />
+          <stop offset="1" stop-color="#fff3ce" />
+        </linearGradient>
+      </defs>
+      <g stroke="currentColor">
+        <circle cx="320" cy="110" r="103" stroke-width="1.4" stroke-dasharray="145 16.8" />
+        <circle cx="320" cy="110" r="97" stroke-dasharray="1 7.46" stroke-width="6" />
+      </g>
+      <g :for={side <- [1, -1]} transform={"translate(320 110) scale(#{side} 1)"}>
+        <g fill="url(#summit-metal)" stroke="#fff9e4" stroke-width="1.2">
+          <path d="M72 -36 L169 -40 310 -84 255 -41 181 -20 89 -11 Z" />
+          <path d="M94 -3 L181 -13 247 -32 211 -4 168 7 98 11 Z" />
+          <path d="M97 19 L163 14 197 7 167 28 122 35 93 33 Z" />
+          <path d="M90 40 L147 39 110 60 80 56 Z" />
+          <path d="M79 63 L106 69 66 77 Z" />
+        </g>
+        <path d="M89 -25 L180 -28 254 -50 181 -22 Z M104 7 L177 -5 165 1 Z" fill="#28263e" opacity=".58" />
+        <path d="M99 -48 L167 -49 239 -73 M116 65 L187 43 228 14" stroke="#fff2c4" stroke-width="2" />
+        <path d="M242 -74 L253 -82 263 -80 252 -73 Z M236 8 L246 -6 247 3 236 13 Z" fill="#ffecb2" />
+      </g>
+    </svg>
     """
   end
 

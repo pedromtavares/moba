@@ -1,3 +1,4 @@
+<% training? = @preview && @battle.type in ["pve", "league"] %>
 <section
   class="battle-active-turn"
   aria-label={"Choose an action for #{@hero.name}"}
@@ -16,10 +17,11 @@
         disabled={Map.get(assigns, :controls_disabled, false)}
       >
         <span class="loading-text">
-          <%= if Map.get(assigns, :controls_disabled, false) do %>
-            Resolving…
+          <% verb = if Map.get(assigns, :controls_disabled, false), do: "Resolving…", else: "Attack with" %>
+          <%= if training? do %>
+            <span class="attack-verb">{verb}</span>
           <% else %>
-            Attack with
+            {verb}
           <% end %>
           <span id="active-skill-name" hidden={Map.get(assigns, :controls_disabled, false)}>{skill_name(@skill)}</span>
           <span id="active-item-name"></span>
@@ -31,6 +33,7 @@
   </div>
   <div class="row mb-1 mt-1 battle-skills-row">
     <div class="col">
+      <span :if={training?} class="command-label" aria-hidden="true"><.icon name="game-swords" /> Skills</span>
       <div class="skills-container" aria-label="Skills">
         <%= for {skill, index} <- Enum.with_index(@hero.skills) do %>
           <%= cond do %>
@@ -53,10 +56,12 @@
                   phx-value-id={skill.id}
                   data-index={index}
                   data-name={skill.name}
+                  data-cast={training? && skill.code}
                   class={"skill-img can-use #{if @skill && @skill.code == skill.code, do: "current-skill"}"}
                   role={@preview && "button"}
                   tabindex={@preview && "0"}
                   aria-label={@preview && "Select #{skill.name}"}
+                  aria-keyshortcuts={training? && skill_hotkey(index)}
                   aria-pressed={@preview && to_string((@skill && @skill.code == skill.code) || false)}
                   phx-hook="InstaSkill"
                   id={"active-skill-#{skill.id}"}
@@ -73,6 +78,7 @@
                   id={"inactive-skill-#{skill.id}"}
                 />
                 <.resource_status_badge preview={@preview} resource={skill} battler={@turn.attacker} />
+                <span :if={training? && skill.passive} class="command-passive">Passive</span>
               </div>
           <% end %>
         <% end %>
@@ -88,12 +94,14 @@
             data-toggle="tooltip"
             title={TT.basic_attack_tooltip()}
             data-name="Basic Attack"
+            data-cast={training? && "basic_attack"}
             class={"skill-img can-use #{unless @skill, do: "current-skill"}"}
             data-resource=""
             phx-hook="InstaSkill"
             role={@preview && "button"}
             tabindex={@preview && "0"}
             aria-label={@preview && "Select Basic Attack"}
+            aria-keyshortcuts={training? && skill_hotkey(4)}
             aria-pressed={@preview && to_string(!@skill)}
             id="pick-basic-attack"
           />
@@ -104,6 +112,7 @@
   </div>
   <div class="row battle-items-row">
     <div class="col">
+      <span :if={training?} class="command-label" aria-hidden="true"><.icon name="game-armor" /> Items</span>
       <div class="items-container" aria-label="Items">
         <% slots = Game.Items.item_slots(@hero) %>
         <.battle_item_control

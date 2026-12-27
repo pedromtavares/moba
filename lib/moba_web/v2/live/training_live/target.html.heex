@@ -1,120 +1,84 @@
-<div class="col-xl-4 col-md-6 col-12">
-  <div
-    class="hero-card card training-target"
-    id={"training-target-#{@target.id}"}
-    data-game-fullscreen={if @current_hero.pve_current_turns > 0, do: ""}
-    style={"background-image: url(#{GH.background_url(@target.defender.avatar)})"}
-  >
-    <div class="card-header pt-0 pb-1">
-      <h4 class="font-17 text-white d-flex justify-content-between align-items-center mb-0">
-        <strong class={"target-level font-italic text-center text-#{difficulty_color(@target.difficulty)}"}>
-          <span class="target-level-label">Level</span> <span class="target-level-value">{@target.defender.level}</span>
-        </strong>
-        <div class="target-name">{@target.defender.avatar.name}</div>
-        <span
-          class="font-20 font-italic text-warning tooltip-cursor target-rewards"
-          id={"target-rewards-#{@target.id}"}
-          aria-label="View target rewards"
-          data-toggle="tooltip"
-          title={
-            if Map.get(assigns, :reward),
-              do:
-                MobaWeb.V2.Components.TrainingComponents.target_rewards_tooltip(
-                  assigns.reward,
-                  String.capitalize(@target.difficulty),
-                  @target.difficulty,
-                  Map.get(assigns, :reward_mode)
-                ),
-              else: target_rewards_tooltip(@current_hero, @target.difficulty)
-          }
-        >
-          <i class={"ui-icon ui-crown text-#{ difficulty_color(@target.difficulty)}"}></i>
-        </span>
-      </h4>
-    </div>
-    <div class="card-body p-0 d-flex align-items-center justify-content-center">
-      <div class="gank-button">
-        <span
-          :if={Map.get(assigns, :first_battle_hint, false)}
-          id={"first-battle-arrow-#{@target.id}"}
-          class="first-battle-arrow"
-          aria-hidden="true"
-        >
-        </span>
-        <%= if @current_hero.pve_current_turns > 0 do %>
-          <button
-            data-game-fullscreen
-            phx-click="battle"
-            id={"gank-#{@target.id}"}
-            aria-keyshortcuts="Space"
-            phx-value-id={@target.id}
-            phx-value-hero_id={Map.get(assigns, :hero_id)}
-            class={"battle-button target-battle btn btn-lg btn-icon loading-text dark-button btn-#{difficulty_color(@target.difficulty)}"}
-            phx-hook="Loading"
-          >
-            <span class="loading-text"><i class="ui-icon ui-sword mr-1"></i>Battle</span>
-          </button>
-        <% else %>
-          <button
-            class={"battle-button target-battle btn btn-icon btn-lg waves-effect btn-#{difficulty_color(@target.difficulty)} disabled f-rpg"}
-            disabled
-            data-toggle="tooltip"
-            title="You do not have available turns"
-          >
-            <i class="ui-icon ui-sword mr-1"></i>Battle
-          </button>
-        <% end %>
-      </div>
-    </div>
-    <div class="transparent card-footer p-0">
-      <div
-        class="row align-items-center d-flex ml-1 mt-1 mr-1 target-performance"
-        data-toggle="tooltip"
-        title={TT.hero_stats_tooltip(@target.defender, false)}
-      >
-        <div class="col pl-0">
-          <div class="row align-items-center">
-            <div class="col-6 text-right text-pink font-weight-bold no-wrap">
-              <i class="ui-icon ui-fist mr-1"></i>Offense
-            </div>
-            <div class="col">
-              <div class="progress progress-fixed">
-                <div style={"width:#{display_offense_percentage(@target, @targets)}%"} class="progress-bar bg-pink">
-                  <span></span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="col pl-0">
-          <div class="row align-items-center">
-            <div class="col-6 text-right text-warning font-weight-bold no-wrap">
-              <i class="ui-icon ui-shield mr-1"></i>Defense
-            </div>
-            <div class="col">
-              <div class="progress progress-fixed">
-                <div style={"width:#{display_defense_percentage(@target, @targets)}%"} class="progress-bar bg-warning">
-                  <span></span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="row">
-        <div class="col-12 mt-1 target-loadout">
-          <.hero_skill_strip
-            skills={@target.defender.skills}
-            id_prefix="skill"
-            id_suffix={@target.defender.id}
-          />
-          <.hero_item_strip
-            items={Game.sort_items(@target.defender.items)}
-            id_prefix="item"
-            id_suffix={@target.defender.id}
-          />
-        </div>
-      </div>
-    </div>
+<% defender = @target.defender
+reward = Map.get(assigns, :reward) || Moba.pve_battle_rewards(@target.difficulty, @current_hero.pve_tier)
+difficulty = difficulty_label(@target.difficulty)
+available = @current_hero.pve_current_turns > 0 %>
+<article
+  class="training-target"
+  id={"training-target-#{@target.id}"}
+  data-difficulty={@target.difficulty}
+  aria-labelledby={"rival-#{@target.id}"}
+  style={"background-image: url(#{GH.training_background_url(defender.avatar)})"}
+>
+  <div class="rival-portrait" aria-hidden="true">
+    <MobaWeb.V2.Components.GameComponents.formation id={"opponent-#{@target.id}"} mode="rival" heroes={[defender]} />
   </div>
-</div>
+  <div class="rival-heading">
+    <span class="rival-difficulty">{difficulty}</span>
+    <span class="rival-level">Level <strong class="target-level-value">{defender.level}</strong></span>
+  </div>
+  <h3 class="target-name" id={"rival-#{@target.id}"}>{defender.avatar.name}</h3>
+  <div
+    class="rival-stats tooltip-mobile"
+    tabindex="0"
+    data-toggle="tooltip"
+    title={TT.hero_stats_tooltip(defender, false)}
+  >
+    <span>
+      <.icon name="game-attack" />Offense<i style={"--power: #{display_offense_percentage(@target, @targets)}%"} />
+    </span>
+    <span>
+      <.icon name="game-armor" />Defense<i style={"--power: #{display_defense_percentage(@target, @targets)}%"} />
+    </span>
+  </div>
+  <.hero_skill_strip
+    skills={defender.skills}
+    container_class="rival-skills"
+    tabindex={0}
+    id_prefix="skill"
+    id_suffix={defender.id}
+  />
+  <.hero_item_strip
+    :if={defender.items != []}
+    items={Game.sort_items(defender.items)}
+    container_class="rival-gear"
+    item_container_class="rival-item"
+    tabindex={0}
+    id_prefix="item"
+    id_suffix={defender.id}
+  />
+  <div
+    id={"target-rewards-#{@target.id}"}
+    class="rival-rewards tooltip-mobile"
+    data-toggle="tooltip"
+    tabindex="0"
+    title={
+      TrainingComponents.target_rewards_tooltip(reward, difficulty, @target.difficulty, Map.get(assigns, :reward_mode))
+    }
+  >
+    <span><.icon name="game-gold" />+{reward}<span class="sr-only"> Gold</span></span>
+    <span><.icon name="game-xp" />+{reward}<span class="sr-only"> XP</span></span>
+  </div>
+  <div class="rival-action">
+    <span
+      :if={Map.get(assigns, :first_battle_hint, false)}
+      id={"first-battle-arrow-#{@target.id}"}
+      class="first-battle-arrow"
+      aria-hidden="true"
+    />
+    <button
+      id={"gank-#{@target.id}"}
+      class="battle-button target-battle btn loading-text"
+      type="button"
+      data-game-fullscreen
+      disabled={!available}
+      aria-label={"Battle #{defender.avatar.name}"}
+      aria-keyshortcuts="Space"
+      phx-click={available && "battle"}
+      phx-value-id={@target.id}
+      phx-value-hero_id={Map.get(assigns, :hero_id)}
+      phx-hook="Loading"
+    >
+      <span class="loading-text"><.icon name="game-swords" />Battle</span>
+    </button>
+  </div>
+</article>

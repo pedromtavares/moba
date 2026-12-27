@@ -138,6 +138,19 @@ defmodule MobaWeb.V2.Components.GameHelpers do
   def image_url(%{"image" => image} = resource), do: get_url(image, resource)
   def image_url(_), do: "/images/default_skill.png"
 
+  # Keep training thumbnails and fallbacks consistent with the paintings.
+  # Later cosmetic changes must not rewrite a run's historical appearance.
+  @training_art Path.expand("../../../../assets/static/images/formation/art", __DIR__)
+  @external_resource @training_art
+  @training_codes @training_art |> Path.join("*.png") |> Path.wildcard() |> Enum.map(&Path.basename(&1, ".png"))
+
+  def training_portrait_url(%{code: code}) when code in @training_codes, do: "/images/formation/art/#{code}.png"
+  def training_portrait_url(avatar), do: image_url(avatar)
+
+  def training_background_url(%{avatar: avatar}), do: training_background_url(avatar)
+  def training_background_url(%{code: code}) when code in @training_codes, do: "/images/formation/art/#{code}.jpg"
+  def training_background_url(avatar), do: background_url(avatar)
+
   def background_url(%{skin: %{background: background} = skin}), do: get_background_url(background, skin)
   def background_url(%{avatar: %{background: background} = avatar}), do: get_background_url(background, avatar)
   def background_url(%{background: background} = resource), do: get_background_url(background, resource)

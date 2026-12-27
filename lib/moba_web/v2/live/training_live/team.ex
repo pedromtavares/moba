@@ -306,7 +306,7 @@ defmodule MobaWeb.V2.TrainingLive.Team do
     run.targets
     |> Map.values()
     |> List.flatten()
-    |> Enum.map(&GH.background_url(&1.defender.avatar))
+    |> Enum.map(&GH.training_background_url(&1.defender.avatar))
     |> Enum.uniq()
   end
 

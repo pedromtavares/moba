@@ -4,6 +4,8 @@
 <div
   id={GH.dom_id(@id_prefix, "hero-bar")}
   class={["hero-bar", (@roster != [] || @team_roster) && "has-team-roster"]}
+  role={@team_roster && "region"}
+  aria-label={@team_roster && "#{@current_hero.avatar.name} · Stats, skills and inventory"}
   phx-hook="ShopViewport"
 >
   <div class="container-fluid">
@@ -24,10 +26,10 @@
                 data-toggle="tooltip"
                 data-tooltip-artwork={@preview && !@resource_tooltip && "hero"}
                 tabindex={@preview && "0"}
-                title={@resource_tooltip || "<img src='#{GH.background_url(@current_hero)}' style='max-width:500px'/>"}
+                title={@resource_tooltip || hero_artwork(@current_hero, @training)}
               >
                 <div class="avatar-container">
-                  <img src={GH.image_url(@current_hero.avatar)} class="avatar img-border" />
+                  <img src={hero_portrait(@current_hero, @training)} class="avatar img-border" />
                 </div>
               </div>
             </div>
@@ -36,7 +38,7 @@
             </h3>
           <% end %>
         </div>
-        <div class={"hud-progress col col-md-5 col-lg-5 col-xl-4 #{if @show_build, do: "d-none"}"}>
+        <div class={["hud-progress col col-md-5 col-lg-5 col-xl-4", @show_build && "d-none d-md-block"]}>
           <div class="flex-column">
             {render_slot(@resources)}
             <div class="row  d-none d-md-block">
@@ -108,7 +110,11 @@
                     <%= if @editing do %>
                       <%= if !skill.passive do %>
                         <div class="form-group">
-                          <select class="custom-select" name={"skill_order[#{skill.code}]"}>
+                          <select
+                            class="custom-select"
+                            name={"skill_order[#{skill.code}]"}
+                            aria-label={"#{skill.name} priority"}
+                          >
                             <%= for {code, index} <- Enum.with_index(@current_hero.skill_order, 1) do %>
                               <option value={index} selected={if code == skill.code, do: "selected"}>{index}</option>
                             <% end %>
@@ -137,6 +143,7 @@
           </div>
           <div class="row mt-1 hud-build-actions">
             <div class="col center">
+              <span :if={@team_roster} class="loadout-label">Skills</span>
               <%= if @current_hero.skill_levels_available > 0 do %>
                 <%= if @preview do %>
                   <div
@@ -174,17 +181,17 @@
                     Cancel
                   </button>
                 <% else %>
-                  <a
-                    href="javascript:;"
+                  <button
+                    type="button"
                     id={GH.dom_id(@id_prefix, "edit-button")}
                     phx-click="start-edit"
                     data-toggle="tooltip"
                     title={edit_orders_label(@current_hero)}
-                    class="badge badge-pill badge-light-warning py-1 px-2 font-13 d-none d-md-inline"
+                    class="badge badge-pill badge-light-warning py-1 px-2 d-none d-md-inline"
                     {target_attrs(@event_target, @hero_id)}
                   >
-                    <i class="ui-icon ui-edit mr-1"></i>Edit Orders
-                  </a>
+                    <.icon name={if @team_roster, do: "game-strategy", else: "game-edit"} class="mr-1" /> Edit Orders
+                  </button>
                 <% end %>
               <% end %>
             </div>
@@ -197,6 +204,7 @@
           <div class="row">
             <div class="col center">
               <h3 class="mb-1 mt-0 no-wrap">
+                <span :if={@team_roster} class="loadout-label">Items</span>
                 <span class="text-warning mr-1"><i class="ui-icon ui-coins"></i> {@current_hero.gold}</span>
                 <a
                   href="javascript:;"
@@ -207,7 +215,11 @@
                   phx-hook="ToggleShop"
                   {target_attrs(@event_target, @hero_id)}
                 >
-                  SHOP<kbd :if={@preview} class="hud-skill-hotkey hud-shop-hotkey" aria-hidden="true">F</kbd>
+                  {if @team_roster && @show_shop, do: "Close", else: "SHOP"}<kbd
+                    :if={@preview}
+                    class="hud-skill-hotkey hud-shop-hotkey"
+                    aria-hidden="true"
+                  >F</kbd>
                 </a>
                 {render_slot(@shop_actions)}
               </h3>
@@ -343,7 +355,9 @@
               phx-click="show-navigation"
               {target_attrs(@event_target, @hero_id)}
             >
-              <i class="ui-icon ui-circle-arrow-left mr-1"></i>Show Navigation
+              <i class="ui-icon ui-circle-arrow-left mr-1"></i>{if @team_roster && @show_shop,
+                do: "Collapse",
+                else: "Show Navigation"}
             </button>
           <% else %>
             <%= if @current_hero.skill_levels_available > 0 do %>
@@ -353,7 +367,9 @@
                 phx-click="show-build"
                 {target_attrs(@event_target, @hero_id)}
               >
-                You have an available skill point!<i class="ui-icon ui-circle-arrow-right ml-1"></i>
+                {if @team_roster && @show_shop,
+                  do: "Build +#{@current_hero.skill_levels_available}",
+                  else: "You have an available skill point!"}<i class="ui-icon ui-circle-arrow-right ml-1"></i>
               </button>
             <% else %>
               <button
@@ -362,7 +378,7 @@
                 phx-click="show-build"
                 {target_attrs(@event_target, @hero_id)}
               >
-                Show Build<i class="ui-icon ui-circle-arrow-right ml-1"></i>
+                {if @team_roster && @show_shop, do: "Build", else: "Show Build"}<i class="ui-icon ui-circle-arrow-right ml-1"></i>
               </button>
             <% end %>
           <% end %>
@@ -396,6 +412,7 @@
   >
     <.live_component
       module={ShopComponent}
+      workshop={@training && @show_shop}
       id_prefix={@id_prefix}
       hero_id={@hero_id}
       current_hero={@current_hero}
