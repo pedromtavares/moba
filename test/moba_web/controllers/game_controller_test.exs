@@ -24,7 +24,7 @@ defmodule MobaWeb.GameControllerTest do
     for path <- ["/", "/start"] do
       document = conn |> get(path) |> html_response(200) |> LazyHTML.from_document()
 
-      assert LazyHTML.query(document, "title") |> LazyHTML.text() == "Free turn based RPG | Browser MOBA"
+      assert LazyHTML.query(document, "title") |> LazyHTML.text() == "Browser MOBA - Free Strategy Game"
 
       assert LazyHTML.query(document, ~s(meta[name="description"])) |> LazyHTML.attribute("content") ==
                [

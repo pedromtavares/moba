@@ -1,6 +1,6 @@
 const path = require('path');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
-const CssMinimizerPlugin = require('css-minimizer-webpack-plugin');
+const MinimizerPlugin = require('minimizer-webpack-plugin');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
 
 module.exports = (env, options) => {
@@ -61,7 +61,14 @@ module.exports = (env, options) => {
     optimization: {
       minimizer: [
         '...',
-        new CssMinimizerPlugin()
+        new MinimizerPlugin({
+          test: /\.css(\?.*)?$/i,
+          minify: {
+            implementation: MinimizerPlugin.cssoMinify,
+            // Keep the template and game rules in their original cascade order.
+            options: { restructure: false }
+          }
+        })
       ]
     },
     devtool: devMode ? 'source-map' : undefined
