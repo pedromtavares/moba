@@ -21,11 +21,11 @@
       }
       > i { width: 1.08em; height: 1.08em; margin: 0 !important; }
       &[phx-click="start-edit"] {
-        padding-right: clamp(24px,3.6cqw,42px) !important;
-        &::after {
-          content: ''; position: absolute; inset: 0 8px 0 auto; width: 4px;
-          transform: skew(-14deg); background: var(--edge); box-shadow: -5px 0 #f9c77b4f;
-        }
+        --edge: #7f7060; --fill: #1d2130; color: #e8d5b2;
+        height: clamp(24px,2.9cqw,28px); gap: 4px; padding: 0 11px !important;
+        font-size: clamp(13px,1.65cqw,16px);
+        clip-path: polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%);
+        @media (pointer: coarse) { min-height: 30px; }
       }
       &[phx-click="cancel-edit"] { --edge: #8497af; --fill: #172132; color: #ced8e7; }
       &[type=submit], &:hover, &:focus-visible {
@@ -592,3 +592,24 @@
     }
   }
 }
+
+// The poster grid clips outer shadows. Light the rim from inside and let
+// the Battle button cast its own glow around the angled silhouette.
+.game-page #team-training-page .team-targets .training-target[data-opening-target].is-keyboard-selected {
+  border-color: #fff1b4;
+  &::after {
+    border: 2px solid #ffd36b;
+    box-shadow: inset 0 0 5px #ffffcf, inset 0 0 17px #ffad2bbf, inset 0 0 42px #ff7c1740;
+    opacity: 1;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: opening-target-glow 1.5s ease-in-out infinite alternate;
+    }
+  }
+  .rival-action { filter: drop-shadow(0 0 5px #ffcc64c9) drop-shadow(0 0 16px #ff8a1fb8); }
+  .target-battle {
+    background: linear-gradient(110deg,#f7a136,#fff4b3 46%,#ffc650) !important;
+    box-shadow: inset 0 2px #fff9d8, inset 0 -3px #cf6c1a;
+    &:focus-visible { box-shadow: inset 0 0 0 3px white; }
+  }
+}
+@keyframes opening-target-glow { to { opacity: .56; } }

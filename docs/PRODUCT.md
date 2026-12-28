@@ -253,6 +253,8 @@ Solo has one hero and can spend turns fighting, meditating for XP, or mining for
 
 Each roster member gets three targets based on their own earned XP and gold. Target pools refresh for the full roster after an encounter. Expert and higher ranks also get manual refreshes, which reroll the selected hero's targets in team training.
 
+On the first team a player starts training, each set of three targets and each league lineup uses three different avatars from outside the player's roster. Restarting that team keeps this protection. Later teams can face repeated avatars and avatars from their own roster. When a new team has an Easy target, the first one glows until the opening battle.
+
 | Account rank | Team target mix | XP and gold per solo target win, before team multiplier |
 |--------------|-----------------|-----------------------------------------------------------|
 | Initiate | 2 Easy, 1 Medium | Easy 500, Medium 600 |

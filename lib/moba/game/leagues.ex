@@ -22,8 +22,11 @@ defmodule Moba.Game.Leagues do
     defender_for_level(id, level, difficulty)
   end
 
-  def defender_for_level(attacker_id, level, difficulty),
-    do: HeroQuery.league_defender(attacker_id, level, difficulty) |> Repo.one()
+  def defender_for_level(attacker_id, level, difficulty, excluded_avatar_codes \\ []) do
+    HeroQuery.league_defender(attacker_id, level, difficulty)
+    |> HeroQuery.exclude_avatar_codes(excluded_avatar_codes)
+    |> Repo.one()
+  end
 
   def defender_profile(tier, step) do
     level = base_level(tier)

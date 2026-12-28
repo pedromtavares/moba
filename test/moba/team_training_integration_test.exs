@@ -4,6 +4,22 @@ defmodule Moba.TeamTrainingIntegrationTest do
   alias Moba.{Game, Repo}
   alias Game.{TeamRuns, TeamTraining}
 
+  test "archiving a first team and claiming the guest account do not restart onboarding in a new season" do
+    {:ok, player} = TeamRuns.start_guest_training(Ecto.UUID.generate(), team_picks(%{user: nil}))
+    guest = TeamRuns.scope(player)
+    first = TeamRuns.active(guest, player.id)
+    assert TeamRuns.state(first).first_team
+    {:ok, first} = TeamRuns.update(guest, first, &%{&1 | phase: :finished})
+    {:ok, _} = TeamRuns.archive(guest, first.id)
+
+    user = Test.AccountsHelper.create_user()
+    Moba.after_registration(user, player.id)
+    season = Repo.insert!(%Game.Schema.Season{title: "Another season"})
+    next_player = Repo.insert!(%Game.Schema.Player{user_id: user.id, season_id: season.id})
+    later = team_run(%{user: user}, next_player) |> TeamRuns.state()
+    refute later.first_team
+  end
+
   test "a guest can persist a draft, claim it on registration and keep training" do
     scope = %{user: nil}
     pick = hd(team_picks(scope))

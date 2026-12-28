@@ -1416,6 +1416,7 @@ defmodule MobaWeb.V2.TeamLiveTest do
     assert fresh.id != record.id
     assert_redirect(view, "/training?run=#{fresh.id}")
     run = TeamRuns.state(fresh)
+    assert run.first_team
     assert run.phase == :playing
     assert run.league_tier == 0
     assert run.turns_left == 5

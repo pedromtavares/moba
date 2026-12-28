@@ -6,6 +6,7 @@ available = @current_hero.pve_current_turns > 0 %>
   class="training-target"
   id={"training-target-#{@target.id}"}
   data-difficulty={@target.difficulty}
+  data-opening-target={if assigns[:opening_target], do: ""}
   aria-labelledby={"rival-#{@target.id}"}
   style={"background-image: url(#{GH.training_background_url(defender.avatar)})"}
 >

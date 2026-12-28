@@ -202,6 +202,14 @@ defmodule Moba.Game.Query.HeroQuery do
     if length(ids) > 0, do: from(hero in query, where: hero.id not in ^ids), else: query
   end
 
+  def exclude_avatar_codes(query, []), do: query
+
+  def exclude_avatar_codes(query, codes) do
+    # A saved bot may use a different version of the same avatar.
+    avatars = from a in Avatar, where: a.code in ^codes, select: a.id
+    from hero in query, where: hero.avatar_id not in subquery(avatars)
+  end
+
   def created_recently(query \\ non_bots(), hours_ago \\ 24) do
     ago = Timex.now() |> Timex.shift(hours: -hours_ago)
 

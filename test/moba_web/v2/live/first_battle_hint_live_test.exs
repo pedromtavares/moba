@@ -26,6 +26,18 @@ defmodule MobaWeb.V2.FirstBattleHintLiveTest do
       assert has_element?(view, "#first-battle-hero-arrow-#{id}[aria-hidden=true]")
 
       first = hd(run.targets[id])
+
+      if id == 1 do
+        assert has_element?(
+                 view,
+                 "#training-target-#{first.id}[data-difficulty=weak][data-opening-target] #gank-#{first.id}"
+               )
+
+        refute has_element?(view, "[data-opening-target]:not(#training-target-#{first.id})")
+      else
+        refute has_element?(view, "[data-opening-target]")
+      end
+
       assert has_element?(view, "#team-hero-panel-#{id} #first-battle-arrow-#{first.id}[aria-hidden=true]")
       refute has_element?(view, ".first-battle-arrow:not(#first-battle-arrow-#{first.id})")
 
@@ -47,6 +59,7 @@ defmodule MobaWeb.V2.FirstBattleHintLiveTest do
 
     {:ok, view, _} = live(conn, "/training")
     assert has_element?(view, ".targets .battle-button")
+    refute has_element?(view, "[data-opening-target]")
     refute has_element?(view, ".first-battle-arrow, .first-battle-hero-arrow, [data-battle-guide]")
   end
 
@@ -85,6 +98,45 @@ defmodule MobaWeb.V2.FirstBattleHintLiveTest do
 
       assert Game.get_player!(hero.player_id).tutorial_step == step
       assert Game.list_matches(hero.player) == []
+    end
+  end
+
+  test "opening an old roster repairs mirrors and duplicates without charging a turn or refresh", %{conn: conn} do
+    {scope, player} = team_account(4)
+    record = team_run(scope, player)
+
+    {:ok, record} =
+      Game.TeamRuns.update(scope, record, fn run ->
+        [mirror | rest] = run.targets[1]
+        [first, duplicate, last] = run.targets[2]
+        mirror = %{mirror | defender: run.heroes[3].hero, opponent: run.heroes[3]}
+        duplicate = %{duplicate | defender: first.defender, opponent: first.opponent}
+
+        run
+        |> Map.delete(:first_team)
+        |> put_in([:targets, 1], [mirror | rest])
+        |> put_in([:targets, 2], [first, duplicate, last])
+      end)
+
+    before = Game.TeamRuns.state(record)
+    mirror_id = hd(before.targets[1]).id
+    assert Game.TeamTraining.battle(before, mirror_id) == before
+
+    conn = conn |> log_in_user(scope.user) |> put_session(:player_id, player.id)
+    {:ok, view, _} = live(conn, "/training")
+    saved = Game.TeamRuns.get!(scope, record.id) |> Game.TeamRuns.state()
+    assert saved.turns_left == before.turns_left
+    assert Game.TeamTraining.target_refreshes_left(saved) == Game.TeamTraining.target_refreshes_left(before)
+    assert saved.targets[3] == before.targets[3]
+    refute has_element?(view, "#gank-#{mirror_id}")
+
+    roster = Enum.map(Game.TeamTraining.team(saved), & &1.hero.avatar.code)
+
+    for id <- [1, 2] do
+      codes = Enum.map(saved.targets[id], & &1.defender.avatar.code)
+      assert length(Enum.uniq(codes)) == 3
+      refute Enum.any?(codes, &(&1 in roster))
+      for target <- saved.targets[id], do: assert(has_element?(view, "#gank-#{target.id}"))
     end
   end
 

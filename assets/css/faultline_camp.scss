@@ -311,7 +311,7 @@
       }
       .rival-action { width: 91%; position: relative; margin-bottom: var(--gap); }
       .first-battle-arrow {
-        scale: .55; top: calc(50% - 21px); right: calc(75% - 18px); z-index: 1;
+        scale: .55; rotate: none; top: calc(50% - 21px); right: calc(75% - 18px); z-index: 1;
         background: transparent; color: #462111; border: none; box-shadow: none;
         + .target-battle .ui-icon { visibility: hidden; }
       }
@@ -397,7 +397,10 @@
       .rival-rewards span { font-size: clamp(11px,3.2cqw,15px); gap: 2px; }
       .rival-action { grid-column: 3; width: 100%; margin: 0; }
       .target-battle { min-height: 40px; font-size: 18px; .ui-icon { display: none; } }
-      .first-battle-arrow { scale: .38; right: calc(84% - 23px); }
+      .first-battle-arrow {
+        scale: .38; right: calc(84% - 23px);
+        + .target-battle .loading-text { padding-left: 14px; }
+      }
       @media(max-width: 358px) { .rival-rewards { flex-wrap: wrap; height: auto; gap: 0 6px; } }
     }
   }

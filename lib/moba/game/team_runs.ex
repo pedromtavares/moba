@@ -77,6 +77,21 @@ defmodule Moba.Game.TeamRuns do
     |> Repo.one()
   end
 
+  # Count started teams even when archived or from an earlier season. Guest
+  # teams keep their player_id when claimed, so follow the player's owner.
+  def first_team?(player_id, team_id \\ nil) do
+    started =
+      from t in TrainingTeam,
+        join: p in assoc(t, :player),
+        join: owner in Player,
+        on: owner.id == ^player_id,
+        where: p.id == owner.id or p.user_id == owner.user_id,
+        where: t.phase in ["playing", "engagement", "finished"]
+
+    earlier = if team_id, do: where(started, [t], t.id < ^team_id), else: started
+    not Repo.exists?(earlier)
+  end
+
   def scope(player), do: %{user: player.user, player_id: player.id}
 
   def name_claimed_teams!(player_id, username) do
@@ -380,7 +395,7 @@ defmodule Moba.Game.TeamRuns do
     with {:ok, run} <- Snapshot.read(binary),
          true <- valid_run?(run),
          true <- Atom.to_string(run.phase) == phase do
-      {:ok, apply_team_name(run, record)}
+      {:ok, restore_run(run, record)}
     else
       _ -> {:error, :invalid_snapshot}
     end
@@ -414,10 +429,21 @@ defmodule Moba.Game.TeamRuns do
 
   def state(%TeamEncounter{state: nil} = record), do: record |> TrainingEncounters.load() |> state()
 
-  def state(%TrainingTeam{state: state} = record), do: state |> Snapshot.decode() |> apply_team_name(record)
+  def state(%TrainingTeam{state: state} = record), do: state |> Snapshot.decode() |> restore_run(record)
 
   def state(record) do
     Snapshot.decode(record.state)
+  end
+
+  defp restore_run(run, record) do
+    run = apply_team_name(run, record)
+
+    # Older active snapshots predate the first-team flag.
+    if run.phase in [:playing, :engagement] do
+      Map.put_new_lazy(run, :first_team, fn -> first_team?(record.player_id, record.id) end)
+    else
+      run
+    end
   end
 
   defp apply_team_name(%{phase: :draft} = run, %{name: name}) when is_binary(name), do: Map.put(run, :name, name)

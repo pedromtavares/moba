@@ -117,12 +117,69 @@ defmodule Moba.Game.TeamTrainingTest do
           {4, ~w(strong strong strong)}
         ] do
       run = %{run | phase: :draft, pve_tier: tier} |> TeamTraining.begin_run()
-      for id <- 1..3, do: assert(Enum.sort(Enum.map(run.targets[id], & &1.difficulty)) == expected)
+      roster = Enum.map(TeamTraining.team(run), & &1.hero.avatar.code)
+
+      for id <- run.order do
+        assert Enum.sort(Enum.map(run.targets[id], & &1.difficulty)) == expected
+        codes = Enum.map(run.targets[id], & &1.defender.avatar.code)
+        assert length(Enum.uniq(codes)) == 3
+        refute Enum.any?(codes, &(&1 in roster))
+      end
     end
 
     assert TeamTraining.battle(run, hd(run.targets[2]).id) == run
     assert TeamTraining.select(run, 99) == run
     assert scope.user.is_admin
+  end
+
+  @tag :persisted
+  test "only the first team excludes duplicate and friendly avatars from its targets", %{
+    run: run,
+    scope: scope,
+    player: player
+  } do
+    roster = Enum.map(TeamTraining.team(run), & &1.hero.avatar.code)
+    rival = Enum.find(run.catalog.avatars, &(is_nil(&1.level_requirement) && &1.code not in roster))
+
+    Repo.update_all(
+      from(h in Game.Schema.Hero, where: h.bot_difficulty in ["weak", "moderate"] and h.total_xp_farm == 0),
+      set: [archived_at: DateTime.utc_now() |> DateTime.truncate(:second)]
+    )
+
+    for _ <- 1..2 do
+      Game.Heroes.create!(%{name: "Rival", bot_difficulty: "weak"}, nil, rival, [])
+    end
+
+    Game.Heroes.create!(%{name: "Teammate", bot_difficulty: "moderate"}, nil, run.heroes[3].hero.avatar, [])
+
+    refreshed = TeamTraining.refresh_targets(%{run | pve_tier: 0}, run.order)
+
+    for id <- run.order do
+      [first, second, third] = refreshed.targets[id]
+      assert first.bot_id
+      assert first.defender.avatar.code == rival.code
+      assert is_nil(second.bot_id)
+      assert is_nil(third.bot_id)
+      codes = Enum.map(refreshed.targets[id], & &1.opponent.hero.avatar.code)
+      assert length(Enum.uniq(codes)) == 3
+      refute Enum.any?(codes, &(&1 in roster))
+    end
+
+    # A later team saved before the flag existed keeps its original targets.
+    {:ok, record} =
+      TeamRuns.update(scope, team_run(scope, player), fn later ->
+        %{later | pve_tier: 0}
+        |> TeamTraining.refresh_targets(later.order)
+        |> Map.delete(:first_team)
+      end)
+
+    assert {:ok, later} = TeamRuns.read_state(record)
+    [first, second, third] = later.targets[later.selected]
+    assert first.bot_id && second.bot_id && first.bot_id != second.bot_id
+    assert first.defender.avatar.code == second.defender.avatar.code
+    assert third.defender.avatar.code in Enum.map(TeamTraining.team(later), & &1.hero.avatar.code)
+    assert TeamTraining.targets_needing_refresh(later) == []
+    assert TeamTraining.battle(later, third.id).phase == :engagement
   end
 
   test "team targets use the normal training initiative roll, including boots and beginner protection", %{run: run} do
@@ -468,6 +525,8 @@ defmodule Moba.Game.TeamTrainingTest do
   end
 
   test "league rosters use the final solo opponents in battle order", %{run: run} do
+    roster = Enum.map(TeamTraining.team(run), & &1.hero.avatar.code)
+
     for {tier, expected} <- [
           {0, [{3, "moderate"}, {4, "moderate"}, {5, "moderate"}]},
           {1, [{7, "moderate"}, {8, "moderate"}, {8, "moderate"}]},
@@ -478,8 +537,40 @@ defmodule Moba.Game.TeamTrainingTest do
       pending = TeamTraining.league(%{run | turns_left: 0, league_tier: tier, goal: 5})
       encounter = TeamTraining.active_encounter(pending)
       assert Enum.map(encounter.dire, &{&1.hero.level, &1.hero.bot_difficulty}) == expected
+      codes = Enum.map(encounter.dire, & &1.hero.avatar.code)
+      assert length(Enum.uniq(codes)) == 3
+      refute Enum.any?(codes, &(&1 in roster))
       assert encounter.duel.battle.defender.id == hd(encounter.dire).id
     end
+  end
+
+  @tag :persisted
+  test "only the first team's league slots exclude repeated and friendly avatars", %{
+    run: run,
+    scope: scope,
+    player: player
+  } do
+    roster = Enum.map(TeamTraining.team(run), & &1.hero.avatar.code)
+    rival = Enum.find(run.catalog.avatars, &(&1.code not in roster))
+
+    Repo.update_all(
+      from(h in Game.Schema.Hero, where: h.bot_difficulty == "moderate" and h.level in [3, 4, 5]),
+      set: [archived_at: DateTime.utc_now() |> DateTime.truncate(:second)]
+    )
+
+    for {level, avatar} <- [{3, rival}, {4, rival}, {5, run.heroes[3].hero.avatar}] do
+      Game.Heroes.create!(%{name: "League bot", bot_difficulty: "moderate", level: level}, nil, avatar, [])
+    end
+
+    challenge = TeamTraining.league(%{run | turns_left: 0}) |> TeamTraining.active_encounter()
+    assert hd(challenge.dire).hero.name == "League bot"
+    codes = Enum.map(challenge.dire, & &1.hero.avatar.code)
+    assert length(Enum.uniq(codes)) == 3
+    refute Enum.any?(codes, &(&1 in roster))
+
+    later = team_run(scope, player) |> TeamRuns.state()
+    challenge = TeamTraining.league(%{later | turns_left: 0}) |> TeamTraining.active_encounter()
+    assert Enum.map(challenge.dire, & &1.hero.avatar.code) == [rival.code, rival.code, run.heroes[3].hero.avatar.code]
   end
 
   test "a missing seeded opponent still fills the correct league slot", %{run: run} do

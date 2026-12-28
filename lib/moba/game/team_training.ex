@@ -114,7 +114,9 @@ defmodule Moba.Game.TeamTraining do
   def name_team(_, run, _), do: {:ok, run}
 
   def begin_run(%{phase: :draft, picks: [_, _, _]} = run) do
-    run = %{run | started_at: NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)}
+    run =
+      %{run | started_at: NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)}
+      |> Map.put_new_lazy(:first_team, fn -> Game.TeamRuns.first_team?(run.player_id) end)
 
     heroes =
       Map.new(Enum.with_index(run.picks, 1), fn {pick, id} ->
@@ -213,7 +215,12 @@ defmodule Moba.Game.TeamTraining do
     player = Game.get_player!(run.player_id)
 
     draft(scope, player, run.catalog)
-    |> Map.merge(%{picks: run.picks, reward_mode: run.reward_mode, name: Map.get(run, :name)})
+    |> Map.merge(%{
+      picks: run.picks,
+      reward_mode: run.reward_mode,
+      name: Map.get(run, :name),
+      first_team: run.first_team
+    })
     |> begin_run()
   end
 
@@ -223,9 +230,12 @@ defmodule Moba.Game.TeamTraining do
   def configure(_, run, _, _), do: run
 
   def battle(%{phase: :playing, turns_left: left} = run, target_id) when left > 0 do
+    targets = run.targets[run.selected] || []
+
     target =
-      if can_battle_target?(run.heroes[run.selected]),
-        do: Enum.find(run.targets[run.selected] || [], &(&1.id == target_id))
+      if can_battle_target?(run.heroes[run.selected]) && valid_opponents?(run, targets) do
+        Enum.find(targets, &(&1.id == target_id))
+      end
 
     case target do
       nil ->
@@ -564,6 +574,33 @@ defmodule Moba.Game.TeamTraining do
     %{run | heroes: heroes}
   end
 
+  defp excluded_avatar_codes(%{first_team: true} = run, opponents) do
+    Enum.map(team(run) ++ opponents, & &1.hero.avatar.code)
+  end
+
+  defp excluded_avatar_codes(_, _), do: []
+
+  # Check both the displayed defender and the unit that will enter combat.
+  defp valid_opponents?(run, targets) do
+    roster = excluded_avatar_codes(run, [])
+
+    codes =
+      for %{defender: %{avatar: %{code: code}}, opponent: %{hero: %{avatar: %{code: code}}}} <- targets,
+          is_binary(code) and code not in roster,
+          do: code
+
+    length(codes) == length(targets) and (not run.first_team or Enum.uniq(codes) == codes)
+  end
+
+  def targets_needing_refresh(%{phase: :playing, turns_left: turns} = run) when turns > 0 do
+    Enum.reject(run.order, fn id ->
+      targets = run.targets[id]
+      match?([_, _, _], targets) && valid_opponents?(run, targets)
+    end)
+  end
+
+  def targets_needing_refresh(_), do: []
+
   def refresh_targets(run, ids) do
     Enum.reduce(ids, run, fn id, current ->
       difficulties =
@@ -580,13 +617,14 @@ defmodule Moba.Game.TeamTraining do
 
       Enum.reduce(difficulties, current, fn difficulty, acc ->
         sequence = acc.target_sequence + 1
-        excluded = Enum.map(acc.targets[id], & &1.bot_id) |> Enum.reject(&is_nil/1)
-        candidate = Targets.candidates(acc.heroes[id].hero, difficulty, acc.unlocked_codes, 1, excluded) |> List.first()
+        bots = for target <- acc.targets[id], target.bot_id, do: target.bot_id
+        excluded = excluded_avatar_codes(acc, Enum.map(acc.targets[id], & &1.opponent))
+        candidate = Targets.team_candidate(acc.heroes[id].hero, difficulty, acc.unlocked_codes, bots, excluded)
 
         opponent =
           if candidate,
             do: wrap_opponent(candidate, 1000 + sequence),
-            else: fallback_opponent(acc, acc.heroes[id], difficulty, 1000 + sequence)
+            else: fallback_opponent(acc, acc.heroes[id], difficulty, 1000 + sequence, excluded)
 
         target = %{
           id: sequence,
@@ -619,8 +657,13 @@ defmodule Moba.Game.TeamTraining do
     }
   end
 
-  defp fallback_opponent(run, fighter, difficulty, id) do
-    avatar = Enum.random(Game.list_creation_avatars(run.unlocked_codes)) |> Repo.preload(:ultimate)
+  defp fallback_opponent(run, fighter, difficulty, id, excluded) do
+    avatar =
+      run.catalog.avatars
+      |> Enum.filter(&(is_nil(&1.level_requirement) or &1.code in run.unlocked_codes))
+      |> Enum.reject(&(&1.code in excluded))
+      |> Enum.random()
+
     h = Loadouts.build_loadout(run.catalog, avatar, :dire, id)
 
     offset =
@@ -660,25 +703,30 @@ defmodule Moba.Game.TeamTraining do
     level_bonus = max(0, league_farm_level(run) - last_level)
 
     # Solo starts at step 1. The Silver challenge uses step 0 to fill its third slot.
-    for {step, id} <- Enum.with_index((last - 2)..last, 2000) do
+    (last - 2)..last
+    |> Enum.with_index(2000)
+    |> Enum.reduce([], fn {step, id}, opponents ->
       {level, difficulty} = Leagues.defender_profile(tier, step)
-      level = level + level_bonus
+      excluded = excluded_avatar_codes(run, opponents)
+      opponents ++ [league_opponent(run, level + level_bonus, difficulty, id, excluded)]
+    end)
+  end
 
-      case Leagues.defender_for_level(-1, level, difficulty) do
-        nil ->
-          avatar = Enum.random(run.catalog.avatars)
-          xp = Enum.sum(Enum.map(2..level, &Game.xp_to_next_hero_level/1))
-          league_tier = Leagues.league_tier_for(level)
-          gold = 4800 * league_tier + if(difficulty == "strong", do: 2400, else: 1200)
-          unit = Loadouts.build_loadout(run.catalog, avatar, :dire, id)
-          unit = %{unit | hero: %{unit.hero | bot_difficulty: difficulty, league_tier: league_tier}}
-          unit |> Loadouts.grant_farm(gold, xp, run.catalog) |> Loadouts.automate_skills(run.catalog) |> restore()
+  defp league_opponent(run, level, difficulty, id, excluded) do
+    case Leagues.defender_for_level(-1, level, difficulty, excluded) do
+      nil ->
+        avatar = run.catalog.avatars |> Enum.reject(&(&1.code in excluded)) |> Enum.random()
+        xp = Enum.sum(Enum.map(2..level, &Game.xp_to_next_hero_level/1))
+        league_tier = Leagues.league_tier_for(level)
+        gold = 4800 * league_tier + if(difficulty == "strong", do: 2400, else: 1200)
+        unit = Loadouts.build_loadout(run.catalog, avatar, :dire, id)
+        unit = %{unit | hero: %{unit.hero | bot_difficulty: difficulty, league_tier: league_tier}}
+        unit |> Loadouts.grant_farm(gold, xp, run.catalog) |> Loadouts.automate_skills(run.catalog) |> restore()
 
-        candidate ->
-          candidate
-          |> Repo.preload([:avatar, :items, :skin, skills: SkillQuery.ordered()])
-          |> wrap_opponent(id)
-      end
+      candidate ->
+        candidate
+        |> Repo.preload([:avatar, :items, :skin, skills: SkillQuery.ordered()])
+        |> wrap_opponent(id)
     end
   end
 

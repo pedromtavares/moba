@@ -65,7 +65,7 @@
     id={"formation-#{@selected.id}"}
     data-selected={Enum.find_index(@run.order, &(&1 == @selected.id))}
   >
-    <.icon name="game-team" /> Your team <span class="sr-only"> ·  {@selected.hero.avatar.name} selected</span>
+    <.icon name="game-team" /> Your team <span class="sr-only">· {@selected.hero.avatar.name} selected</span>
   </h2>
 
   <section
@@ -224,6 +224,7 @@
         reward={target.reward}
         reward_mode={@run.reward_mode}
         hero_id={@selected.id}
+        opening_target={target.id == @opening_target}
         first_battle_hint={@battle_guide_hero == @selected.id && target.id == hd(@run.targets[@selected.id]).id}
       />
     </div>

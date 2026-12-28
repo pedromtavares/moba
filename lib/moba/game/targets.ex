@@ -51,12 +51,13 @@ defmodule Moba.Game.Targets do
   def difficulty_counts(3), do: {0, 3, 6}
   def difficulty_counts(_), do: {0, 0, 9}
 
-  def candidates(hero, difficulty, unlocked_codes, limit, exclude \\ []) do
+  def team_candidate(hero, difficulty, unlocked_codes, excluded_bot_ids, excluded_avatar_codes) do
     farm = div(hero.total_xp_farm + hero.total_gold_farm, 2)
 
-    HeroQuery.pve_targets(difficulty, farm_range(farm, difficulty), exclude, unlocked_codes, limit)
+    HeroQuery.pve_targets(difficulty, farm_range(farm, difficulty), excluded_bot_ids, unlocked_codes, 1)
+    |> HeroQuery.exclude_avatar_codes(excluded_avatar_codes)
     |> HeroQuery.load()
-    |> Repo.all()
+    |> Repo.one()
   end
 
   defp create(hero, difficulty, unlocked_codes, limit, exclude \\ []) do

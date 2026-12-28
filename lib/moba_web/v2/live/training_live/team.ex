@@ -189,14 +189,11 @@ defmodule MobaWeb.V2.TrainingLive.Team do
   defp unavailable(socket, record), do: assign(socket, run: nil, record: record, current_team: record)
 
   defp load_run(socket, record, saved_run) do
-    incomplete =
-      Enum.reject(saved_run.order, fn id ->
-        match?([%{defender: %{}}, %{defender: %{}}, %{defender: %{}}], saved_run.targets[id])
-      end)
+    refresh_ids = TeamTraining.targets_needing_refresh(saved_run)
 
     record =
-      if saved_run.phase == :playing && saved_run.turns_left > 0 && incomplete != [] do
-        case TeamRuns.update(socket.assigns.current_scope, record, &TeamTraining.refresh_targets(&1, incomplete)) do
+      if refresh_ids != [] do
+        case TeamRuns.update(socket.assigns.current_scope, record, &TeamTraining.refresh_targets(&1, refresh_ids)) do
           {:ok, refreshed} -> refreshed
           {:error, :stale} -> TeamRuns.get!(socket.assigns.current_scope, record.id)
           {:error, :invalid_snapshot} -> record
@@ -273,6 +270,11 @@ defmodule MobaWeb.V2.TrainingLive.Team do
     player = assigns.current_player
     shards = player.user && player.user.shard_count
 
+    opening_target =
+      if assigns.encounter_count == 0 && run.turn == 1 && run.selected == assigns.initial_hero do
+        Enum.find_value(run.targets[run.selected] || [], &(&1.difficulty == "weak" && &1.id))
+      end
+
     guide_hero =
       if assigns.hero.hero.skill_levels_available > 0, do: assigns.hero, else: assigns.skill_guide_hero
 
@@ -280,6 +282,7 @@ defmodule MobaWeb.V2.TrainingLive.Team do
     |> assign(
       run: run,
       selected: assigns.hero,
+      opening_target: opening_target,
       max_level: Loadouts.max_level?(assigns.hero.hero),
       league_turns_ready: TeamTraining.league_turns_ready?(run),
       skill_guidance: if(assigns.skill_guide_hero, do: select_hero(guide_hero.id)),
