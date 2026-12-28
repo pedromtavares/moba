@@ -7,21 +7,32 @@
     <img src={"/images/#{@selected_avatar.role}_icon.png"} alt="" />
     <span data-invoke-role>{role(@selected_avatar)}</span>
   </div>
-  <h2 :if={assigns[:start_page]} id="invoke-hero-name">{@selected_avatar.name}</h2>
-  <h1 :if={!assigns[:start_page]} id="invoke-hero-name">{@selected_avatar.name}</h1>
+  <h2 :if={assigns[:draft_mode]} id="invoke-hero-name">{@selected_avatar.name}</h2>
+  <h1 :if={!assigns[:draft_mode]} id="invoke-hero-name">{@selected_avatar.name}</h1>
   <p class="invoke-gameplay" data-invoke-description>
     {invoke_hero_description(@selected_avatar, assigns[:start_page])}
   </p>
   <div
     class="invoke-signature"
-    tabindex="0"
+    tabindex={if !assigns[:draft_mode], do: "0"}
     data-toggle="tooltip"
     title={invoke_skill_tooltip(@selected_avatar.ultimate, assigns[:start_page])}
   >
-    <img src={GH.image_url(@selected_avatar.ultimate)} alt="" />
+    <button
+      :if={assigns[:draft_mode]}
+      type="button"
+      id="invoke-ultimate-art"
+      data-invoke-action="signature"
+      aria-haspopup="dialog"
+      aria-label={"Play #{@selected_avatar.ultimate.name}"}
+    >
+      <img src={GH.image_url(@selected_avatar.ultimate)} alt="" />
+    </button>
+    <img :if={!assigns[:draft_mode]} src={GH.image_url(@selected_avatar.ultimate)} alt="" />
     <div>
       <small>
         Ultimate<button
+          :if={!assigns[:draft_mode]}
           type="button"
           id="invoke-preview"
           data-invoke-action="signature"
@@ -34,6 +45,7 @@
     </div>
   </div>
   <button
+    :if={!assigns[:draft_mode]}
     id="invoke-stats-toggle"
     type="button"
     data-invoke-action="stats"

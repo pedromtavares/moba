@@ -77,10 +77,21 @@ test('planning mode opens at the stage top and measures viewport height independ
   hook.updated();
   assert.equal(scrolls, 2);
   const draftProperties = new Map();
-  hook.el.closest = () => ({style: {setProperty: (key, value) => draftProperties.set(key, value)}, getBoundingClientRect: () => ({top: 12 - window.scrollY})});
+  const draft = {
+    dataset: {guest: 'false'}, style: {setProperty: (key, value) => draftProperties.set(key, value)},
+    getBoundingClientRect: () => ({top: 12 - window.scrollY})
+  };
+  hook.el.closest = () => draft;
   window.innerWidth = 1600;
   hook.measure();
   assert.equal(draftProperties.get('--draft-height'), '696px');
-  assert.equal(properties.get('--invoke-height'), '100%');
+  window.innerWidth = 900;
+  window.innerHeight = 640;
+  hook.measure();
+  assert.equal(draftProperties.get('--draft-height'), '616px');
+  draftProperties.clear();
+  draft.dataset.guest = 'true';
+  hook.measure();
+  assert.equal(draftProperties.has('--draft-height'), false);
   hook.destroyed();
 });

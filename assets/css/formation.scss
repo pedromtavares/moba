@@ -32,7 +32,7 @@
   }
   &:not(.is-rendered) { opacity: 0; }
 }
-.game-page #create-new #invoke-modern {
+.game-page #create-new #invoke-modern.invoke-modern {
   #summoning-circle.is-unavailable { display: none; }
   #summoning-circle {
     z-index: -1;
@@ -62,7 +62,6 @@
       transform: rotate(-2deg); transform-origin: left; letter-spacing: .022em;
     }
     @media(min-width: 640px) {
-      &.invoke-modern--start #invoke-hero-name { font-size: min(8cqw, 72px); }
     }
     .invoke-signature { border-radius: 3px; border-color: #e0b4767a; }
     .invoke-portrait { border-radius: 2px; }
@@ -141,25 +140,8 @@
         .invoke-custom-grid { max-height: clamp(216px,42svh,380px); overflow: auto; }
         .invoke-build-footer { position: static; gap: 6px; padding: 0; background: none; backdrop-filter: none; }
       }
-      &.invoke-modern--start {
-        .invoke-identity { grid-template-areas: 'name stats' 'description description' 'ultimate ultimate' 'ratings ratings'; }
-        #invoke-guest-sign-in { position: absolute; inset: 4px 4px auto auto; margin: 0; background: #08111ec9; }
-        #invoke-guest-sign-in .invoke-registered { display: none; }
-        #invoke-start-heading { margin: 3px 12px; }
-        .invoke-roster, .invoke-build-panel { padding: 0; }
-        .invoke-build { padding: 5px 9px; min-height: 58px; }
-        .invoke-build-pick strong { font-size: 16px; }
-        .invoke-build-skills { padding-top: 3px; }
-        .invoke-section-heading { margin: 0; }
-        #team-draft-begin { min-height: 52px; padding-block: 7px; }
-      }
     }
   }
-}
-.game-page #team-draft-page:not(.team-draft-page--start) #team-draft-begin:enabled {
-  background: var(--fl-gold); border: none; border-radius: 0;
-  clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%);
-  .team-begin-label > * { color: #301809; text-shadow: none; }
 }
 
 .game-page .training-camp {
@@ -1301,6 +1283,7 @@ html:has(#invoke-screen[open]) { overflow: hidden; }
     #summoning-circle {
       position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%;
       &::after {
+        content: ''; position: absolute; inset: 0; pointer-events: none;
         background: radial-gradient(ellipse at 50% 39%,transparent 34%,#08101c7a 77%,#090e19da),
                     linear-gradient(0deg,#070c17 1%,#070c17da 14%,transparent 36% 78%,#080e18bc 100%);
       }
@@ -1376,16 +1359,8 @@ html:has(#invoke-screen[open]) { overflow: hidden; }
       .invoke-preview-bar button img { width: 36px; height: 36px; }
     }
   }
-  @media(max-width: 639px) {
-    &.invoke-modern--start:has(#summoning-circle:not(.is-unavailable)) {
-      .invoke-avatar-strip { max-width: none; }
-      .invoke-avatar-grid { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px; }
-      .invoke-portrait > img { min-height: 54px; object-fit: cover; }
-      .invoke-portrait > span:not(.invoke-trained) { font-size: 10px; line-height: 1.05; white-space: normal; }
-    }
-  }
   @media(max-width: 999px) {
-    &:has(#invoke-screen[open])::after {
+    &.invoke-modern:has(#invoke-screen[open])::after {
       content: ''; position: relative; height: clamp(244px,36svh,350px); flex: none; order: -1;
       @media(max-width: 639px) { height: clamp(184px,25svh,236px); }
     }

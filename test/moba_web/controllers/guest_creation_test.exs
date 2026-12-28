@@ -58,15 +58,15 @@ defmodule MobaWeb.GuestCreationTest do
 
   test "a first-time guest submits the entire roster once", %{conn: conn} do
     counts = {Repo.aggregate(Player, :count), Repo.aggregate(TrainingTeam, :count)}
-    session = conn |> get("/start") |> recycle()
-    {:ok, view, _} = live(session, "/start")
-    assert has_element?(view, "#team-draft-begin[type=button][form=team-draft-launch]", "Pick Juggernaut")
+    session = conn |> get("/") |> recycle()
     assert {Repo.aggregate(Player, :count), Repo.aggregate(TrainingTeam, :count)} == counts
 
     picks = Test.TeamHelper.team_picks(%{user: nil})
     [first | _] = picks
     invalid = post(session, "/start", %{team: "true", roster: Jason.encode!([first, first, first])})
     assert redirected_to(invalid) == "/start"
+    retry_page = invalid |> recycle() |> get("/start") |> html_response(200) |> LazyHTML.from_document()
+    assert LazyHTML.query(retry_page, "#game-feedback [role=alert]") |> LazyHTML.text() =~ "three different"
     assert {Repo.aggregate(Player, :count), Repo.aggregate(TrainingTeam, :count)} == counts
 
     params = %{team: "true", roster: Jason.encode!(picks)}
@@ -81,6 +81,8 @@ defmodule MobaWeb.GuestCreationTest do
 
     player = Game.get_player!(get_session(first, :player_id))
     assert Game.TeamRuns.active(Game.TeamRuns.scope(player), player.id).phase == "playing"
+    refute get_session(first, :cache_key)
+    assert first |> recycle() |> get("/start") |> redirected_to() == "/new"
   end
 
   test "an old form restores the original guest session after its hero was archived", %{conn: conn} do
@@ -96,11 +98,17 @@ defmodule MobaWeb.GuestCreationTest do
   end
 
   test "a submission without an established start session returns to the picker", %{conn: conn} do
-    players = Repo.aggregate(Player, :count)
-    response = post(conn, "/start", build_params())
-    assert redirected_to(response) == "/start"
-    assert is_nil(get_session(response, :player_id))
-    assert Repo.aggregate(Player, :count) == players
+    counts = {Repo.aggregate(Player, :count), Repo.aggregate(TrainingTeam, :count)}
+    roster = Jason.encode!(Test.TeamHelper.team_picks(%{user: nil}))
+
+    for params <- [build_params(), %{team: "true", roster: roster}] do
+      response = post(conn, "/start", params)
+      assert redirected_to(response) == "/start"
+      refute get_session(response, :player_id)
+      refute get_session(response, :cache_key)
+    end
+
+    assert {Repo.aggregate(Player, :count), Repo.aggregate(TrainingTeam, :count)} == counts
   end
 
   test "a logged-in user cannot create a guest by posting the guest form", %{conn: conn} do
@@ -109,6 +117,13 @@ defmodule MobaWeb.GuestCreationTest do
     response = conn |> log_in_user(hero.player.user) |> post("/start", build_params())
     assert redirected_to(response) == "/"
     assert {Repo.aggregate(Player, :count), Repo.aggregate(Hero, :count)} == counts
+  end
+
+  test "an expired guest session returns to the public draft without a redirect loop", %{conn: conn} do
+    response = conn |> init_test_session(%{player_id: -1}) |> get("/new")
+    assert redirected_to(response) == "/start"
+    refute get_session(response, :player_id)
+    assert response |> recycle() |> get("/start") |> html_response(200)
   end
 
   test "an old anonymous form cannot restore a guest that has since become a registered account", %{conn: conn} do

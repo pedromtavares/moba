@@ -1,0 +1,92 @@
+<main id="team-draft-page" class="ink-draft" data-guest={to_string(@start_page)}>
+  <div id="create-new">
+    <section
+      id="invoke-modern"
+      class="ink-workshop"
+      phx-hook={if @draft_record, do: "InvokeStage"}
+      phx-update={if @draft_record, do: "ignore"}
+      data-creation={invoke_creation_data(assigns)}
+      data-role={@selected_avatar.role}
+      data-mode={if @custom, do: "custom", else: "presets"}
+      aria-label={"Choose your hero · #{@selected_avatar.name}"}
+    >
+      <a :if={@start_page} id="draft-back" href="/">
+        <span aria-hidden="true">←</span> Browser MOBA
+      </a>
+      <a :if={is_nil(@current_player.user_id)} href="/users/log_in" id="invoke-guest-sign-in">
+        <.icon name="game-sign-in" /> <strong>Sign in</strong>
+      </a>
+      <div class="ink-paper">
+        <h1 id="invoke-start-heading" tabindex="-1">
+          Assemble your <em>Team</em>
+        </h1>
+        <.invoke_roster {assigns} />
+        <.invoke_build_panel {assigns} />
+      </div>
+      <div class="ink-painting">
+        <div
+          id="invoke-art-stage"
+          class="invoke-art-stage"
+          data-art-url={GH.training_background_url(@selected_avatar)}
+          aria-hidden="true"
+        >
+          <img
+            class="invoke-art-layer is-active"
+            src={GH.training_background_url(@selected_avatar)}
+            fetchpriority="low"
+            alt=""
+          />
+          <img class="invoke-art-layer" alt="" />
+        </div>
+        <div class="ink-portraits" aria-hidden="true">
+          <span :for={_ <- 1..3}></span>
+        </div>
+        <div id="summoning-circle" class="formation" data-mode="ink" aria-hidden="true"></div>
+        <.invoke_screen />
+      </div>
+      <.invoke_identity {assigns} />
+      <h2 class="ink-ready" tabindex="-1">Team <em>ready</em></h2>
+    </section>
+  </div>
+  <section id="team-draft-roster" class="ink-dock" aria-label="Your drafted roster">
+    <div id="team-draft-picks" phx-update={if @draft_record, do: "ignore"}>
+      <article :for={index <- 0..2} id={"team-draft-slot-#{index}"} class="team-draft-pick is-empty">
+        <span class="team-draft-empty-index" aria-label={"Empty roster slot #{index + 1}"}>0{index + 1}</span>
+      </article>
+      <template id="team-draft-pick-template">
+        <img class="team-draft-portrait" alt="" />
+        <div class="team-draft-name">
+          <strong></strong>
+          <small data-draft-build-name></small>
+        </div>
+        <button type="button" data-remove-pick>×</button>
+        <div class="team-draft-skills"></div>
+      </template>
+    </div>
+    <.form
+      for={@team_form}
+      id="team-draft-launch"
+      action={if @start_page, do: "/start"}
+      phx-submit={if @draft_record, do: "begin-training"}
+    >
+      <input :if={@start_page} type="hidden" name="team" value="true" />
+      <.creation_name
+        :if={@current_scope.user}
+        field={@team_form[:name]}
+        label="Team name"
+        inline_label
+        maxlength={30}
+        error={@team_name_error}
+        error_id="team-name-error"
+      />
+      <div id="team-draft-submit" phx-update={if @draft_record, do: "ignore"}>
+        <input type="hidden" name="roster" value="[]" />
+        <span class="sr-only" role="status" id="draft-progress"></span>
+        <button id="team-draft-begin" type="button" form="team-draft-launch" disabled>
+          <span data-draft-action-label>Pick {@selected_avatar.name}</span>
+          <span class="ink-arrow" aria-hidden="true"></span>
+        </button>
+      </div>
+    </.form>
+  </section>
+</main>

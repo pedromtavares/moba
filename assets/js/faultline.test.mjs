@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile, readdir} from 'node:fs/promises';
 import {faces, plate} from './faultline/art.js';
 import {duel} from './faultline/duel.js';
+import {inkPoster} from './faultline/landing.js';
+import {updateTotals} from './landing.js';
 import {moves} from './faultline/effects.js';
 import {createInk} from './faultline/ink.js';
 import {contactPose} from './faultline/lighting.js';
@@ -161,6 +163,42 @@ function drawing(width, height) {
     'moveTo', 'rect', 'rotate', 'scale', 'stroke', 'strokeText', 'transform', 'translate']) ctx[name] = check;
   return {ink: createInk(ctx, width, height), depth: () => depth};
 }
+
+test('Ink leads from the cover through a single hero to three portraits in pick order', () => {
+  const heroes = [{code:'juggernaut'}, {code:'lina'}, {code:'tusk'}];
+  for (const [width, height] of [[1280,720], [390,844]]) {
+    const {ink, depth} = drawing(width, height);
+    const box = {x:0, y:0, width, height};
+    const drawn = [];
+    ink.ctx.drawImage = image => drawn.push(image);
+    inkPoster(ink, 3.5);
+    assert.equal(depth(), 0);
+    for (const units of [heroes.slice(0,1), heroes]) {
+      drawn.length = 0;
+      story(ink, images, {mode:'ink', units, selected:0, box}, 2.5, 1, 0);
+      assert.deepEqual(drawn, units.map(unit => images.get(unit.code)));
+      assert.equal(depth(), 0);
+    }
+  }
+});
+
+test('the landing only animates changed totals and keeps good numbers through a missing value', () => {
+  let changes = 0;
+  const output = {textContent:'1,234', animate() { changes++; }};
+  const stat = {dataset:{stat:'battles'}, querySelector:() => output};
+  let paused = false;
+  const root = {querySelectorAll:() => [stat], classList: {contains: () => paused}};
+  updateTotals(root, {players:32});
+  updateTotals(root, {battles:1234});
+  assert.equal(changes, 0);
+  updateTotals(root, {battles:12345678});
+  assert.equal(changes, 1);
+  assert.equal(output.textContent, '12,345,678');
+  paused = true;
+  updateTotals(root, {battles:12345679});
+  assert.equal(changes, 1);
+  assert.equal(output.textContent, '12,345,679');
+});
 
 test('scouting expands the selected portrait in place and follows the roster boundaries', () => {
   const party = ['tusk', 'juggernaut', 'lina'].map(code => ({code}));

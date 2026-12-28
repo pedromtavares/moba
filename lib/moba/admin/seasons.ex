@@ -255,20 +255,12 @@ defmodule Moba.Admin.Seasons do
     HeroQuery.non_bots() |> HeroQuery.finished() |> Repo.aggregate(:count)
   end
 
-  def players_count do
-    latest = from(p in Player, order_by: [desc: p.id], limit: 1) |> Repo.all() |> List.first()
-    (latest && Map.get(latest, :id)) || 0
-  end
-
-  def heroes_count do
-    latest = from(h in Hero, order_by: [desc: h.id], limit: 1) |> Repo.all() |> List.first()
-    (latest && Map.get(latest, :id)) || 0
-  end
-
-  def matches_count do
-    latest = from(m in Match, order_by: [desc: m.id], limit: 1) |> Repo.all() |> List.first()
-    (latest && Map.get(latest, :id)) || 0
-  end
+  # Older records expire. Keep the homepage's lifetime estimates based on
+  # the latest IDs, without retrieving a battle's full training snapshot.
+  def players_count, do: Repo.aggregate(Player, :max, :id) || 0
+  def heroes_count, do: Repo.aggregate(Hero, :max, :id) || 0
+  def matches_count, do: Repo.aggregate(Match, :max, :id) || 0
+  def battles_count, do: Repo.aggregate(Moba.Engine.Schema.Battle, :max, :id) || 0
 
   def masters_count do
     HeroQuery.non_bots()

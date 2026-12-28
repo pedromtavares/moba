@@ -384,7 +384,7 @@ defmodule MobaWeb.V2.TeamLiveTest do
     count = Moba.Repo.aggregate(Game.Schema.Hero, :count)
     {:ok, view, _} = live(conn, "/new")
     assert has_element?(view, "#invoke-modern[phx-hook=InvokeStage]")
-    assert has_element?(view, "#create-button", "Add to roster")
+    assert has_element?(view, "#team-draft-roster #team-draft-begin[form=team-draft-launch]", "Pick")
     assert has_element?(view, "#team-draft-begin[disabled]")
     {:ok, draft} = TeamRuns.draft(scope, player)
 

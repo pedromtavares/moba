@@ -11,18 +11,20 @@ function draft(startPage, picked = 0) {
   const avatars = ['juggernaut', 'lina', 'tusk'].map(id => ({id, code: id, name: id, role: id}));
   const builds = Object.fromEntries(avatars.map(avatar => [avatar.role, [{skills: [`${avatar.id}-a`, 'b', 'c']}]]));
   const panel = {getAnimations: () => [], getBoundingClientRect: () => ({})};
-  const button = {disabled: false, focus() { this.focused = true; }};
+  const label = {};
+  const button = {disabled: false, focus() { this.focused = true; }, querySelector: () => label};
   const ui = Object.assign(Object.create(InvokeCreation.prototype), {
     data: {avatars, builds, named: false},
     state: {avatar: avatars[picked].id, skills: ['custom-a', 'custom-b', 'custom-c'], custom: true, preset: null},
     picks: avatars.slice(0, picked).map(avatar => ({avatar: avatar.id, skills: builds[avatar.role][0].skills, preset: 0})),
-    draft: {querySelector: selector => selector === '#team-draft-begin' ? button : null},
-    draftAction: startPage ? button : null,
+    draft: {dataset: {guest: String(startPage)}},
+    draftAction: button,
+    drafted: new Set(avatars.slice(0, picked).map(avatar => avatar.id)),
     hook: {}, el: {querySelector: selector => selector === '.invoke-build-panel' ? panel : button},
     renderDraft() {}, render() { this.renderedState = this.state; },
     save() { this.savedState = this.state; }, focusSelectedHero() { this.heroFocused = true; }
   });
-  return {ui, button};
+  return {ui, button, label};
 }
 
 for (const startPage of [false, true]) {
@@ -48,10 +50,30 @@ for (const startPage of [false, true]) {
   });
 }
 
+test('only the complete roster can submit the form, including after removing a pick', () => {
+  const {ui, button, label} = draft(true, 2);
+  const avatar = ui.data.avatars[2];
+  ui.renderDraftAction(avatar);
+  assert.equal(button.type, 'button');
+  assert.equal(button.disabled, false);
+  assert.equal(label.textContent, 'Pick tusk');
+  ui.create();
+  ui.renderDraftAction(avatar);
+  assert.equal(button.type, 'submit');
+  assert.equal(label.textContent, 'Begin training');
+  ui.picks.shift();
+  ui.updateDraft();
+  ui.renderDraftAction(ui.data.avatars[0]);
+  assert.equal(button.type, 'button');
+  assert.equal(button.disabled, false);
+  assert.equal(label.textContent, 'Pick juggernaut');
+});
+
 test('an incomplete custom build stays open without adding a roster pick', () => {
-  const {ui, button} = draft(false);
+  const {ui, button} = draft(true);
   ui.state.skills.pop();
-  button.disabled = true;
+  ui.renderDraftAction(ui.data.avatars[0]);
+  assert.equal(button.disabled, true);
   ui.create();
   assert.equal(ui.picks.length, 0);
   assert.equal(ui.state.custom, true);

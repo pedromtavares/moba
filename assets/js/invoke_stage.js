@@ -5,13 +5,15 @@ export const InvokeStage = {
     this.mode = this.el.dataset.mode;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.measure = () => {
-      this.creation?.measureFooter?.();
+      // The public draft fills the viewport. Saved drafts share it with the game layout.
       const draft = this.el.closest('#team-draft-page');
-      if (draft && window.innerWidth >= 1000) {
-        draft.style.setProperty('--draft-height', `${Math.max(0, window.innerHeight - (draft.getBoundingClientRect().top + window.scrollY) - 12)}px`);
-        this.el.style.setProperty('--invoke-height', '100%');
+      if (draft?.dataset.guest === 'true') return;
+      const top = (draft || this.el).getBoundingClientRect().top + window.scrollY;
+      if (draft) {
+        draft.style.setProperty('--draft-height', `${Math.max(0, window.innerHeight - top - 12)}px`);
       } else {
-        this.el.style.setProperty('--invoke-height', `${Math.max(0, window.innerHeight - (this.el.getBoundingClientRect().top + window.scrollY))}px`);
+        this.creation?.measureFooter?.();
+        this.el.style.setProperty('--invoke-height', `${Math.max(0, window.innerHeight - top)}px`);
       }
     };
     this.move = event => {
@@ -62,8 +64,7 @@ export const InvokeStage = {
   }
 };
 
-// Only the two artwork layers are managed here. LiveView still owns the roster,
-// selection and forms; a late image load must never replace a newer selection.
+// A late image load must never replace a newer selection.
 export const InvokeArt = {
   mounted() {
     this.layers = [...this.el.querySelectorAll('.invoke-art-layer')];

@@ -1,41 +1,68 @@
 <!DOCTYPE html>
 <html lang="en">
   {MobaWeb.LayoutView.render("_head.html", conn: @conn, current_hero: nil, landing_page: true)}
-  <body class="landing-page">
-    <main id="landing-page" class="landing">
-      <picture id="landing-artwork" class="landing-artwork" aria-hidden="true">
-        <source
-          media="(max-width: 767px), (max-width: 1024px) and (orientation: portrait)"
-          srcset={~p"/images/landing/home-heroes-mobile-v1.webp"}
-        />
-        <img
-          id="landing-artwork-image"
-          src={~p"/images/landing/home-heroes-v5.png"}
-          width="1672"
-          height="941"
-          alt=""
-          fetchpriority="high"
-          decoding="async"
-        />
-      </picture>
-      <h1 class="landing-brand">BROWSER <span>MOBA</span></h1>
-      <div class="landing-content">
-        <a id="landing-entrance" href={preview_path(assigns, ~p"/start")} class="landing-entrance">
-          <span>ENTER THE ARENA</span>
+  <body class="landing-page" data-screen={@screen}>
+    <main
+      id="landing-page"
+      class="gate"
+      data-landing="ink"
+      data-stats-url={~p"/landing/stats"}
+      inert={@screen == :draft}
+    >
+      <img
+        id="landing-artwork"
+        class="gate-painting"
+        src={~p"/images/landing/ink.webp"}
+        width="1672"
+        height="941"
+        fetchpriority={if @screen == :landing, do: "high", else: "low"}
+        alt=""
+      />
+      <canvas id="landing-scene" class="gate-scene" aria-hidden="true"></canvas>
+      <div class="gate-light" aria-hidden="true"></div>
+
+      <header class="gate-top">
+        <div class="gate-eyebrow">
+          <.icon name="game-swords" /> Turn-based RPG
+        </div>
+        <a id="landing-sign-in" href={~p"/users/log_in"} class="gate-login">
+          <.icon name="game-sign-in" /> Sign in
         </a>
-        <dl id="landing-stats" class="landing-stats" aria-label="Game statistics">
-          <%= for {id, first, second, value} <- [
-            {"players", "TOTAL", "PLAYERS", @counts.players},
-            {"heroes", "HEROES", "CREATED", @counts.heroes},
-            {"matches", "MATCHES", "PLAYED", @counts.matches}
-          ] do %>
-            <div id={"landing-stat-#{id}"} class="landing-stat">
-              <dt><span>{first}</span> <span>{second}</span></dt>
-              <dd>{value}</dd>
-            </div>
-          <% end %>
-        </dl>
-      </div>
+      </header>
+
+      <section class="gate-title" aria-label="Browser MOBA">
+        <h1 class="gate-logo">
+          <span>Browser</span> <strong>MOBA</strong>
+        </h1>
+        <a id="landing-entrance" href={~p"/start"} class="gate-cta">
+          <span>Play free <i aria-hidden="true"></i></span>
+        </a>
+      </section>
+
+      <dl id="landing-stats" class="gate-stats" aria-label="Lifetime game estimates">
+        <div
+          :for={{key, label, icon} <- [{:players, "Players", "game-team"}, {:battles, "Battles fought", "game-swords"}]}
+          id={"landing-stat-#{key}"}
+          data-stat={key}
+          class="landing-stat"
+        >
+          <dt><.icon name={icon} /> {label}</dt>
+          <dd>{@counts[key]}</dd>
+        </div>
+      </dl>
     </main>
+    <div id="game-page" class="game-page ink-page" hidden={@screen == :landing}>
+      <div id="game-feedback" class="game-feedback">
+        <div :if={message = Phoenix.Flash.get(@flash, :error)} class="game-toast" role="alert" data-kind="error">
+          <p>{message}</p>
+          <button type="button" id="draft-dismiss" aria-label="Dismiss notification">×</button>
+        </div>
+      </div>
+      <CreateComponents.guest_draft cache_key={@cache_key} />
+    </div>
+    <div class="ink-swipe" aria-hidden="true"></div>
+    {csrf_meta_tag()}
+    <script defer src={~p"/js/app.js"}>
+    </script>
   </body>
 </html>

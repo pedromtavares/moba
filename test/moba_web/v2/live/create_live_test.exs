@@ -3,18 +3,6 @@ defmodule MobaWeb.V2.CreateLiveTest do
   import Phoenix.LiveViewTest
 
   describe "connected mount" do
-    test "guest /start places the sign-in link inside the hero stage", %{conn: conn} do
-      conn = get(conn, "/start")
-      html = html_response(conn, 200)
-
-      link =
-        html
-        |> LazyHTML.from_fragment()
-        |> LazyHTML.query("#invoke-modern > a#invoke-guest-sign-in[href='/users/log_in']")
-
-      assert LazyHTML.text(link) =~ "Already registered? Sign in"
-    end
-
     test "renders avatar selection state", %{conn: conn} do
       hero = create_base_hero()
 
@@ -27,6 +15,10 @@ defmodule MobaWeb.V2.CreateLiveTest do
 
       assert has_element?(view, "#invoke-modern #invoke-avatars")
       assert has_element?(view, "#randomize-button")
+      assert has_element?(view, "#invoke-ultimate-art[aria-haspopup=dialog] img")
+      assert has_element?(view, ".invoke-details .invoke-base-stats [data-stat=health]")
+      assert has_element?(view, ".invoke-details [role=meter][aria-label=Offense]")
+      refute has_element?(view, "#invoke-stats-toggle, #invoke-preview")
       refute has_element?(view, "#invoke-guest-sign-in")
     end
   end
@@ -48,10 +40,9 @@ defmodule MobaWeb.V2.CreateLiveTest do
       assert has_element?(view, "#invoke-builds")
       assert has_element?(view, "#custom-build-button")
 
-      html = render_click(view, "pick-build", %{"number" => "0"})
-      assert html =~ "create-button"
-      assert html =~ "Invoke"
-      assert has_element?(view, "#create-button")
+      render_click(view, "pick-build", %{"number" => "0"})
+      assert has_element?(view, "#team-draft-begin[form=team-draft-launch]")
+      assert has_element?(view, "#pick-build-0[aria-pressed=true]")
     end
 
     test "pick avatar and toggle custom build keeps custom controls", %{conn: conn} do

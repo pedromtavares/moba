@@ -1,0 +1,201 @@
+<aside class="invoke-build-panel" aria-label="Hero build">
+  <header class="invoke-section-heading">
+    <h2 id="invoke-build-heading">
+      {if @custom, do: "Choose 3 skills", else: "Choose your build"}
+    </h2>
+    <button
+      hidden={@custom}
+      class="invoke-secondary"
+      type="button"
+      data-invoke-action="mode"
+      id="custom-build-button"
+    >
+      Custom <span aria-hidden="true">→</span>
+    </button>
+    <button
+      hidden={!@custom}
+      class="invoke-secondary"
+      type="button"
+      data-invoke-action="mode"
+      id="back-to-builds-button"
+    >
+      <span aria-hidden="true">←</span> Presets
+    </button>
+  </header>
+  <div class="invoke-custom-grid" id="invoke-custom-skills" hidden={!@custom}>
+    <button
+      :for={skill <- @skills}
+      type="button"
+      id={"pick-skill-#{skill.id}"}
+      class="invoke-skill-choice"
+      data-invoke-action="skill"
+      data-skill-id={skill.id}
+      aria-pressed={to_string(Enum.member?(@selected_skills, skill))}
+      aria-disabled={to_string(length(@selected_skills) == 3 && !Enum.member?(@selected_skills, skill))}
+    >
+      <span
+        class="invoke-skill-image"
+        data-toggle="tooltip"
+        title={invoke_skill_tooltip(skill, assigns[:start_page])}
+      >
+        <img src={GH.image_url(skill)} alt="" loading="lazy" />
+        <span hidden={!Enum.member?(@selected_skills, skill)} class="invoke-check" aria-hidden="true">✓</span>
+        <span :if={skill.passive} class="invoke-passive-dot" title="Passive" aria-label="Passive">◆</span>
+      </span>
+      <strong>{skill.name}</strong>
+      <.invoke_energy :if={!assigns[:start_page]} skill={skill} />
+    </button>
+  </div>
+  <div class="invoke-builds" id="invoke-builds" hidden={@custom}>
+    <article
+      :for={{build, index} <- Enum.with_index(Game.Builds.skill_builds_for(@selected_avatar.role, @skills))}
+      class="invoke-build"
+      id={"invoke-build-#{index}"}
+      data-selected={to_string(@selected_build_index == index)}
+      style={!assigns[:draft_mode] && "--invoke-build-art: url(#{invoke_build_art(elem(build, 1))})"}
+    >
+      <button
+        type="button"
+        id={"pick-build-#{index}"}
+        data-invoke-action="build"
+        data-build-index={index}
+        aria-pressed={to_string(@selected_build_index == index)}
+        class="invoke-build-pick"
+      >
+        <span :if={!assigns[:draft_mode]} class="invoke-build-number">0{index + 1}</span>
+        <strong>{elem(build, 1)}</strong>
+      </button>
+      <div class="invoke-build-skills">
+        <span
+          :for={skill <- elem(build, 0)}
+          class="invoke-build-ability"
+          style={assigns[:draft_mode] && "--skill-art: url(\"#{GH.image_url(skill)}\")"}
+        >
+          <img
+            src={GH.image_url(skill)}
+            alt={skill.name}
+            tabindex="0"
+            data-toggle="tooltip"
+            title={invoke_skill_tooltip(skill, assigns[:start_page])}
+            id={"skill_build_#{skill.id}_#{index}"}
+          />
+          <small :if={assigns[:draft_mode]} aria-hidden="true">{skill.name}</small>
+        </span>
+      </div>
+    </article>
+  </div>
+  <div
+    id="invoke-build-footer"
+    class="invoke-build-footer"
+    hidden={assigns[:draft_mode] && !@custom}
+  >
+    <section id="create-bar" class="invoke-loadout" aria-label="Selected skill build">
+      <header>
+        <h3>
+          {if assigns[:draft_mode],
+            do: "Custom build",
+            else: build_title(@selected_avatar, @selected_skills, @selected_build_index)}
+        </h3>
+      </header>
+      <div class="invoke-loadout-skills">
+        <div :for={skill <- @selected_skills} class="invoke-loadout-slot">
+          <button
+            :if={@custom}
+            type="button"
+            data-invoke-action="skill"
+            data-skill-id={skill.id}
+            id={"skill_#{skill.id}"}
+            aria-label={"Remove #{skill.name}"}
+          >
+            <img
+              src={GH.image_url(skill)}
+              alt={skill.name}
+              data-toggle="tooltip"
+              title={invoke_skill_tooltip(skill, assigns[:start_page])}
+            />
+            <span class="invoke-remove" aria-hidden="true">×</span>
+          </button>
+          <img
+            :if={!@custom}
+            src={GH.image_url(skill)}
+            alt={skill.name}
+            id={"skill_#{skill.id}"}
+            tabindex="0"
+            data-toggle="tooltip"
+            title={invoke_skill_tooltip(skill, assigns[:start_page])}
+          />
+          <strong>{skill.name}</strong>
+          <.invoke_energy :if={!assigns[:start_page]} skill={skill} />
+        </div>
+        <div :for={_ <- List.duplicate(nil, max(3 - length(@selected_skills), 0))} class="invoke-loadout-slot">
+          <span class="invoke-empty" aria-label="Empty skill slot">＋</span><span class="invoke-empty-label">Choose a skill</span>
+        </div>
+        <div :if={!assigns[:draft_mode]} class="invoke-loadout-slot invoke-ultimate-slot">
+          <img
+            src={GH.image_url(@selected_avatar.ultimate)}
+            alt={@selected_avatar.ultimate.name}
+            id={"skill_#{@selected_avatar.ultimate.id}"}
+            tabindex="0"
+            data-toggle="tooltip"
+            title={TT.skill_tooltip(@selected_avatar.ultimate)}
+          />
+          <strong>{@selected_avatar.ultimate.name}</strong>
+          <span class="invoke-ultimate-meta">
+            <small>Ultimate</small> <.invoke_energy skill={@selected_avatar.ultimate} />
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div :if={!assigns[:draft_mode]} class="invoke-launch">
+      <.invoke_name :if={@current_player.user_id} name={@name} error={@error} />
+      <button
+        type="button"
+        id="create-button"
+        class="invoke-primary"
+        data-hero-name={@selected_avatar.name}
+        data-hero-art={GH.training_background_url(@selected_avatar)}
+        data-invoke-action="create"
+        disabled={length(@selected_skills) != 3 || !is_nil(@error)}
+      >
+        <span class="invoke-launch-label">
+          <.icon name="nav-training" class="invoke-launch-icon" />
+          <span>Begin training</span>
+        </span>
+        <span aria-hidden="true">→</span>
+      </button>
+      <p id="invoke-create-error" role="alert" hidden></p>
+    </div>
+  </div>
+</aside>
+
+<template id="invoke-selected-skill-template">
+  <div class="invoke-loadout-slot">
+    <button type="button" data-invoke-action="skill">
+      <img data-toggle="tooltip" alt="" /><span class="invoke-remove" aria-hidden="true">×</span>
+    </button>
+    <strong></strong>
+    <span :if={!assigns[:start_page]} class="invoke-ultimate-meta">
+      <small hidden>Ultimate</small><span class="invoke-energy"><.icon name="game-energy" class="invoke-stat-icon" /><span data-energy></span></span>
+    </span>
+  </div>
+</template>
+<template id="invoke-empty-skill-template">
+  <div class="invoke-loadout-slot">
+    <span class="invoke-empty" aria-label="Empty skill slot">＋</span><span class="invoke-empty-label">Choose a skill</span>
+  </div>
+</template>
+<template id="invoke-build-option-template">
+  <article class="invoke-build">
+    <button type="button" data-invoke-action="build" class="invoke-build-pick">
+      <span :if={!assigns[:draft_mode]} class="invoke-build-number"></span><strong></strong>
+    </button>
+    <div class="invoke-build-skills"></div>
+  </article>
+</template>
+<template id="invoke-build-ability-template">
+  <span class="invoke-build-ability">
+    <img tabindex="0" data-toggle="tooltip" alt="" />
+    <small :if={assigns[:draft_mode]} aria-hidden="true"></small>
+  </span>
+</template>

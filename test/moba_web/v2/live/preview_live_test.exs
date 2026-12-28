@@ -109,11 +109,6 @@ defmodule MobaWeb.V2.PreviewLiveTest do
   end
 
   test "guest creation submits and redirects through canonical routes", %{conn: conn} do
-    {:ok, view, _} = live(conn, "/start")
-
-    assert has_element?(view, "#game-page #team-draft-launch[action='/start']")
-    assert has_element?(view, "#game-page #team-draft-begin[form=team-draft-launch]")
-
     conn = conn |> get("/start") |> recycle()
 
     response =

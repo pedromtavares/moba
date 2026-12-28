@@ -99,6 +99,8 @@ defmodule Moba.Admin do
 
   defdelegate matches_count, to: Seasons
 
+  defdelegate battles_count, to: Seasons
+
   defdelegate masters_count, to: Seasons
 
   defdelegate grandmasters_count, to: Seasons

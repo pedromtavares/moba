@@ -25,7 +25,8 @@ defmodule MobaWeb.PlayerAuth do
         conn |> delete_session(:player_id) |> redirect(to: "/users/log_in") |> halt()
 
       true ->
-        conn |> redirect(to: MobaWeb.Preview.preview_path(conn, "/start")) |> halt()
+        # An expired guest must not bounce between /start and the saved draft.
+        conn |> delete_session(:player_id) |> redirect(to: MobaWeb.Preview.preview_path(conn, "/start")) |> halt()
     end
   end
 end

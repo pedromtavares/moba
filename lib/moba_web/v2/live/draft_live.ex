@@ -1,6 +1,5 @@
 defmodule MobaWeb.V2.DraftLive do
   use MobaWeb, :v2_live_view
-  import MobaWeb.CoreComponents, only: [icon: 1]
   on_mount MobaWeb.V2.Hooks.TeamAccess
   alias Moba.Game.{TeamRuns, TeamTraining}
   alias MobaWeb.V2.CreateLive
@@ -9,27 +8,20 @@ defmodule MobaWeb.V2.DraftLive do
     {:ok, socket} = CreateLive.mount(params, session, socket)
     player = socket.assigns.current_player
 
-    record =
-      if Map.get(player, :id) do
-        {:ok, record} = TeamRuns.draft(socket.assigns.current_scope, player)
-        record
-      end
-
-    run = if record, do: TeamRuns.state(record), else: %{picks: []}
+    {:ok, record} = TeamRuns.draft(socket.assigns.current_scope, player)
+    run = TeamRuns.state(record)
     default_name = socket.assigns.current_scope.user && socket.assigns.current_scope.user.username
-    team_name = if record, do: record.name || default_name
 
     {:ok,
      socket
      |> assign(
        draft_record: record,
        draft_picks: Enum.map(run.picks, &draft_pick/1),
-       team_form: to_form(%{"name" => team_name}, as: :team),
+       team_form: to_form(%{"name" => record.name || default_name}, as: :team),
        team_name_error: nil,
        draft_mode: true,
-       start_page: socket.assigns.live_action == :start,
-       launch_label: "Add to roster",
-       cache_key: "team-draft-#{if record, do: record.id, else: session["cache_key"]}"
+       start_page: false,
+       cache_key: "team-draft-#{record.id}"
      )}
   end
 

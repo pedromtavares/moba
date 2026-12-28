@@ -240,7 +240,8 @@ Team 3v3 is the default, including for guests. Registered players can switch to 
 
 ### 3.1 Drafting and loadouts
 
-- Guests draft on `/start`. Registered players draft on `/new` and can choose solo at `/new/solo`. The roster suggests Juggernaut, Lina, then Tusk when those avatars are available. A registered team name defaults to the username and is inherited by its heroes. Guest heroes use avatar names.
+- **Play free** opens the guest draft at `/start` in the landing page. Picks and skill previews run locally. **Begin training** submits the full roster once, creates the guest and team, then opens the training LiveView.
+- Returning players draft on `/new`. Registered players can choose solo at `/new/solo`. The roster suggests Juggernaut, Lina, then Tusk when those avatars are available. A registered team name defaults to the username and is inherited by its heroes. Guest heroes use avatar names.
 - Each hero gets at least 1,200 starting gold. Novice and higher accounts start with 2,000 per hero.
 - The default combat order puts a castable ultimate first, followed by the chosen active skills. Passive skills trigger through combat rules. Players can edit combat orders separately from the display order.
 - Team training enables Auto Buy by default. Nukers open with Tranquil Boots and Vanguard. Other roles open with Arcane Boots and Shadow Blade. Auto Buy then follows the build's item order and upgrades or replaces eligible Rare and Epic items with Legendaries when it can afford them. The opening boots and items manually bought or transmuted by the player are protected from automation.

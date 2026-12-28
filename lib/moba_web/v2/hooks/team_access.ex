@@ -17,10 +17,7 @@ defmodule MobaWeb.V2.Hooks.TeamAccess do
   def on_mount(:default, _, session, socket) do
     case authorize(session) do
       nil ->
-        # /start has no player until the full roster is submitted.
-        if socket.view == MobaWeb.V2.DraftLive && is_nil(session["player_id"]) && is_nil(session["user_token"]),
-          do: {:cont, assign(socket, current_scope: %{user: nil}, access_session: session)},
-          else: {:halt, redirect(socket, to: "/")}
+        {:halt, redirect(socket, to: "/")}
 
       scope ->
         {:cont,

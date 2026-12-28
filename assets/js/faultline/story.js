@@ -36,7 +36,7 @@ function camp(ink, images, mode, units, selected, box, time, intro, shift) {
   let center = x + width * (farm ? .33 : .5);
   const faceY = y + height * (farm ? .41 : .355);
   const panel = (index, x1, x2, focusX) => {
-    const active = index === selected;
+    const active = mode === 'ink' || index === selected;
     const hero = units[index];
     const frame = plate(images, hero.code, hero.dead ? RECOIL : GUARD);
     if (!frame) return;
@@ -105,7 +105,7 @@ function cover(ink, images, mode, hero, time, intro, shift, close, preview, pose
   const boss = mode === 'boss';
   const slim = W < H * 1.61;
   const x = W * (draft && !slim ? .468 : .5);
-  const y = H * (draft ? .311 : boss ? .396 : .37);
+  const y = H * (draft ? .311 : boss ? .396 : mode === 'ink' ? .32 : .37);
   const q = preview ? preview.elapsed / preview.move.duration : 0;
   const attack = env(q, .08, .28, .57, .93);
   const action = q > .25 && q < .85;
@@ -115,7 +115,7 @@ function cover(ink, images, mode, hero, time, intro, shift, close, preview, pose
   const focus = x + drift + W * (.024 * attack - .056 * (1 - intro));
   const zoom = 1.036 + .12 * (1 - intro) + .081 * attack;
   if (!draft || close) {
-    paint(ctx, main, [0, 0, W, H], [focus, close ? H * .48 : y + rise], zoom, boss);
+    paint(ctx, main, [0, 0, W, H], [focus, close ? H * .48 : y + rise], zoom, boss || mode === 'ink');
   } else {
     // The middle panel is reserved for the active face. The flanking
     // panels show a follow-through and detail, under the build controls.
@@ -162,7 +162,7 @@ function cover(ink, images, mode, hero, time, intro, shift, close, preview, pose
     ctx.restore();
   }
   shade(0, H * .69, W, .31 * H, [[0, '#06091a00'], [1, '#070b19f5']]);
-  if (intro < 1) {
+  if (intro < 1 && mode !== 'ink') {
     const edge = (W + 150) * intro;
     poly([edge, 0, W, 0, W, H, edge - 150, H], '#0e1120');
     ink.line(edge, 0, edge - 150, H, '#ffe29b', unit * 3);
@@ -176,7 +176,9 @@ export function story(ink, images, state, time, entering, shift, close, preview,
   ctx.save();
   ctx.fillStyle = '#080c18';
   ctx.fillRect(0, 0, W, H);
-  if (mode === 'rival') {
+  if (mode === 'ink' && units.length === 3) {
+    camp(ink, images, mode, units, selected, box, time, intro, shift);
+  } else if (mode === 'rival') {
     // Aim challengers in toward the party, with space for the level sash.
     paint(ctx, plate(images, units[0].code, GUARD), [0, 0, W, H], [W * .48, H * .41], 1.065, true);
     ink.halftone([0, .55 * H, W, H, 0, H], .48);

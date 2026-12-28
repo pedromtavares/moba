@@ -8,10 +8,6 @@ defmodule MobaWeb.V2.CreateLive do
     {:ok, socket_player_init(player.id, socket)}
   end
 
-  def mount(_params, %{"cache_key" => cache_key}, socket) do
-    {:ok, socket_guest_init(cache_key, socket)}
-  end
-
   def mount(_params, _session, socket) do
     {:ok, socket_init(assign(socket, current_hero: nil, current_player: nil))}
   end
@@ -219,28 +215,6 @@ defmodule MobaWeb.V2.CreateLive do
       name: nil,
       sidebar_code: "training"
     )
-  end
-
-  defp socket_guest_init(cache_key, socket) do
-    avatars = Game.list_creation_avatars()
-    skills = Game.list_creation_skills(1)
-    cached = initial_selection(cache_key, avatars, skills)
-
-    socket
-    |> socket_init()
-    |> assign(
-      all_avatars: avatars,
-      avatars: avatars,
-      cache_key: cache_key,
-      current_hero: nil,
-      current_player: %{hero_collection: [], user: nil, user_id: nil},
-      custom: is_nil(cached.selected_build_index),
-      selected_avatar: cached.selected_avatar,
-      selected_skills: cached.selected_skills,
-      selected_build_index: cached.selected_build_index,
-      skills: skills
-    )
-    |> set_name(cached.selected_avatar)
   end
 
   defp socket_player_init(player_id, %{assigns: %{current_player: player}} = socket) do

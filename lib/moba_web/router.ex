@@ -44,7 +44,7 @@ defmodule MobaWeb.Router do
   scope "/" do
     pipe_through [:browser]
 
-    get "/", MobaWeb.GameController, :index
+    get "/landing/stats", MobaWeb.GameController, :stats
     get "/tavern", MobaWeb.GameController, :redirect_tavern
     get "/registration/new", MobaWeb.GameController, :redirect_registration
     get "/session/new", MobaWeb.GameController, :redirect_login
@@ -58,14 +58,11 @@ defmodule MobaWeb.Router do
     get "/auth/:provider/callback", AuthController, :callback
   end
 
-  scope "/", MobaWeb.V2 do
+  scope "/", MobaWeb do
     pipe_through [:browser, :ensure_start_cache_key]
 
-    live_session :v2_guest_create,
-      session: %{"preview" => true},
-      root_layout: {MobaWeb.V2.Layouts, :root} do
-      live "/start", DraftLive, :start
-    end
+    get "/", GameController, :index
+    get "/start", GameController, :start
   end
 
   scope "/", MobaWeb do

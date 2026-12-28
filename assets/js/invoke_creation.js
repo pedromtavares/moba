@@ -11,7 +11,7 @@ export default class InvokeCreation {
     this.state = initialSelection(this.data, saved || this.data.initial);
     this.skills = new Map(this.data.skills.map(skill => [skill.id, skill]));
     this.draft = this.el.closest('#team-draft-page');
-    this.draftAction = this.el.querySelector('#team-draft-begin');
+    this.draftAction = this.draft?.querySelector('#team-draft-begin');
     this.viewer = this.el.querySelector('#invoke-screen');
     this.closeup = this.viewer.querySelector('#invoke-closeup');
     this.stage = this.el.querySelector('#summoning-circle');
@@ -83,7 +83,7 @@ export default class InvokeCreation {
       if (!button) return;
       this.picks.splice(Number(button.dataset.removePick), 1);
       this.updateDraft();
-      if (this.draftAction) this.focusSelectedHero();
+      this.focusSelectedHero();
     };
     this.advanceDraft = event => {
       if (this.picks.length === 3) return;
@@ -91,7 +91,14 @@ export default class InvokeCreation {
       this.create();
     };
     this.guardDraftSubmit = event => {
-      if (this.picks.length < 3) event.preventDefault();
+      if (this.picks.length < 3 || this.draftAction.disabled) {
+        event.preventDefault();
+        return;
+      }
+      if (this.draft.dataset.guest === 'true') {
+        this.draftAction.disabled = true;
+        this.draftAction.querySelector('[data-draft-action-label]').textContent = 'Entering training';
+      }
     };
     this.draftAction?.addEventListener('click', this.advanceDraft);
     this.draftAction?.form.addEventListener('submit', this.guardDraftSubmit, true);
@@ -103,7 +110,7 @@ export default class InvokeCreation {
     this.renderDraft();
     this.render(true);
     const panel = this.el.querySelector('.invoke-build-panel');
-    if (!panel.hidden) this.animate(panel, [{opacity: 0, transform: 'translateY(12px)'}, {opacity: 1, transform: 'none'}], {duration: 420});
+    if (!this.draft) this.animate(panel, [{opacity: 0, transform: 'translateY(12px)'}, {opacity: 1, transform: 'none'}], {duration: 420});
   }
 
   save() {
@@ -118,6 +125,7 @@ export default class InvokeCreation {
   // The modal borrows the draft canvas and its decoded illustrations.
   // The buttons never dispatch pick, build or battle actions.
   openPreview() {
+    if (!this.hook.formation?.ready) return;
     const avatar = this.data.avatars.find(avatar => avatar.id === this.state.avatar);
     this.hook.hideTooltips?.();
     this.viewer.querySelector('#invoke-screen-title').textContent = avatar.name;
@@ -168,7 +176,7 @@ export default class InvokeCreation {
     this.save();
     if (previous.custom !== this.state.custom) {
       if (this.draftAction) this.el.querySelector(this.state.custom ? '#back-to-builds-button' : '#custom-build-button').focus({preventScroll: true});
-      if (window.innerWidth < 640) panel.scrollIntoView({block: 'nearest'});
+      if (window.innerWidth < 850) panel.scrollIntoView({block: 'nearest'});
       else if (!this.draftAction) this.el.scrollIntoView({block: 'start'});
       this.hook.measure();
       const after = panel.getBoundingClientRect();
@@ -194,7 +202,7 @@ export default class InvokeCreation {
     const avatar = this.data.avatars.find(avatar => avatar.id === this.state.avatar);
     this.el.dataset.mode = this.state.custom ? 'custom' : 'presets';
     this.el.dataset.role = avatar.role;
-    this.el.setAttribute('aria-label', `Choose your hero · ${avatar.name}`);
+    this.el.setAttribute('aria-label', this.picks.length === 3 ? 'Your team' : `Choose your hero · ${avatar.name}`);
     if (this.draftAction) this.renderDraftAction(avatar);
     for (const [selector, hidden] of [['#invoke-custom-skills', !this.state.custom], ['#invoke-builds', this.state.custom], ['#custom-build-button', this.state.custom], ['#back-to-builds-button', !this.state.custom]]) this.el.querySelector(selector).hidden = hidden;
     this.el.querySelector('#invoke-roster').hidden = !this.draftAction && this.state.custom;
@@ -202,6 +210,7 @@ export default class InvokeCreation {
     if (buildHeading) buildHeading.textContent = this.state.custom ? 'Choose 3 skills' : 'Choose your build';
     if (heroChanged) {
       const identity = this.el.querySelector('[data-invoke-identity]');
+      this.draft?.style.setProperty('--hero-letters', avatar.name.length);
       identity.id = `avatar-${avatar.id}`;
       identity.querySelector('#invoke-hero-name').textContent = avatar.name;
       const role = identity.querySelector('.invoke-role');
@@ -211,7 +220,8 @@ export default class InvokeCreation {
       }
       identity.querySelector('[data-invoke-description]').textContent = avatar.description;
       const ultimate = identity.querySelector('.invoke-signature');
-      ultimate.querySelector('#invoke-preview').setAttribute('aria-label', 'Preview ' + avatar.ultimate.name);
+      ultimate.querySelector('[data-invoke-action=signature]').setAttribute('aria-label',
+        (this.draft ? 'Play ' : 'Preview ') + avatar.ultimate.name);
       ultimate.setAttribute('title', avatar.ultimate.tooltip);
       ultimate.querySelector('img').src = avatar.ultimate.image;
       ultimate.querySelector('strong').textContent = avatar.ultimate.name;
@@ -219,7 +229,7 @@ export default class InvokeCreation {
       if (summary) summary.textContent = avatar.ultimate.summary;
       const details = identity.querySelector('.invoke-details');
       details.id = `invoke-details-${avatar.id}`;
-      identity.querySelector('#invoke-stats-toggle').setAttribute('aria-controls', details.id);
+      identity.querySelector('#invoke-stats-toggle')?.setAttribute('aria-controls', details.id);
       Object.entries(avatar.ratings).forEach(([stat, value]) => {
         const meter = details.querySelector(`.invoke-attributes [data-stat="${stat}"] [role=meter]`);
         meter.setAttribute('aria-valuenow', value);
@@ -230,7 +240,15 @@ export default class InvokeCreation {
         Object.entries(avatar.stats).forEach(([stat, value]) => { baseStats.querySelector(`[data-stat="${stat}"] dd`).textContent = value; });
         Object.entries(avatar.gains).forEach(([stat, value]) => { baseStats.querySelector(`[data-stat="${stat}"] small`).textContent = `+${value} / level`; });
       }
-      this.setArt(avatar.art, avatar.code);
+      if (this.picks.length === 3) {
+        const units = this.picks.map(pick => this.data.avatars.find(hero => hero.id === pick.avatar));
+        this.el.querySelectorAll('.ink-portraits span').forEach((panel, index) => {
+          panel.style.backgroundImage = 'url("' + units[index].art + '")';
+        });
+        this.hook.formation?.show(units);
+      } else {
+        this.setArt(avatar.art, avatar.code);
+      }
       this.renderBuilds(avatar);
       this.animate(identity, [{opacity: .35, transform: 'translateX(-8px)'}, {opacity: 1, transform: 'none'}], {duration: 340});
     }
@@ -248,8 +266,10 @@ export default class InvokeCreation {
       button.querySelector('.invoke-check').hidden = !selected;
     });
     this.renderLoadout(avatar);
-    if (!this.draftAction) this.renderLaunch();
-    this.measureFooter();
+    if (!this.draft) {
+      this.renderLaunch();
+      this.measureFooter();
+    }
     this.hook.refreshTooltips?.();
   }
 
@@ -265,7 +285,7 @@ export default class InvokeCreation {
   }
 
   rosterCapacity() {
-    if (this.draftAction) return this.data.avatars.length;
+    if (this.draftAction) return this.data.role_filters ? 10 : this.data.avatars.length;
     if (window.innerWidth < 640) return 6;
     return window.innerWidth < 1000 ? 8 : 12;
   }
@@ -308,7 +328,7 @@ export default class InvokeCreation {
     list.replaceChildren(...this.data.builds[avatar.role].map((build, index) => {
       const node = this.el.querySelector('#invoke-build-option-template').content.firstElementChild.cloneNode(true);
       node.id = `invoke-build-${index}`;
-      node.style.setProperty('--invoke-build-art', `url("${build.art}")`);
+      if (!this.draft) node.style.setProperty('--invoke-build-art', `url("${build.art}")`);
       const button = node.querySelector('button');
       button.id = `pick-build-${index}`;
       button.dataset.buildIndex = index;
@@ -327,7 +347,10 @@ export default class InvokeCreation {
         image.title = skill.tooltip;
         image.id = `skill_build_${id}_${index}`;
         const label = tile.querySelector('small');
-        if (label) label.textContent = skill.name;
+        if (label) {
+          tile.style.setProperty('--skill-art', `url("${skill.image}")`);
+          label.textContent = skill.name;
+        }
         abilities.append(tile);
       });
       return node;
@@ -336,7 +359,7 @@ export default class InvokeCreation {
 
   renderLoadout(avatar) {
     const footer = this.el.querySelector('#invoke-build-footer');
-    footer.hidden = Boolean(this.draftAction && !this.state.custom && this.state.preset !== null);
+    footer.hidden = Boolean(this.draft && !this.state.custom);
     if (footer.hidden) return;
     const list = footer.querySelector('.invoke-loadout-skills');
     const nodes = this.state.skills.map(id => this.skillSlot(this.skills.get(id)));
@@ -379,7 +402,7 @@ export default class InvokeCreation {
     const avatar = this.data.avatars.find(avatar => avatar.id === this.state.avatar);
     const button = this.el.querySelector('#create-button');
     const error = this.error || nameError(this.state.name, this.data.named);
-    button.disabled = !!this.creating || !!error || this.state.skills.length !== 3 || (this.draft && (this.picks.length >= 3 || this.drafted.has(this.state.avatar)));
+    button.disabled = !!this.creating || !!error || this.state.skills.length !== 3;
     button.dataset.heroName = avatar.name;
     button.dataset.heroArt = avatar.art;
     const input = this.el.querySelector('#invoke-name-form input');
@@ -387,16 +410,6 @@ export default class InvokeCreation {
     const errorNode = this.el.querySelector('#invoke-name-error') || this.el.querySelector('#invoke-create-error');
     errorNode.textContent = error;
     errorNode.hidden = !error;
-    const form = this.el.querySelector('#invoke-guest-form');
-    if (form) {
-      form.querySelector('[name=avatar]').value = avatar.id;
-      form.querySelector('[name=preset]').value = this.state.custom ? '' : this.state.preset ?? '';
-      form.querySelectorAll('[name="skills[]"]').forEach(input => input.remove());
-      this.state.skills.forEach(id => {
-        const input = document.createElement('input');
-        input.type = 'hidden'; input.name = 'skills[]'; input.value = id; form.append(input);
-      });
-    }
   }
 
   create() {
@@ -405,10 +418,8 @@ export default class InvokeCreation {
       this.picks.push({avatar: this.state.avatar, skills: [...this.state.skills], preset: this.state.custom ? null : this.state.preset});
       if (this.state.custom) this.state = selectBuild({...this.state, custom: false}, {type: 'build', index: 0}, this.data);
       this.updateDraft();
-      if (this.draftAction || window.innerWidth < 640) {
-        if (this.picks.length === 3) this.draft.querySelector('#team-draft-begin').focus();
-        else this.focusSelectedHero();
-      }
+      if (this.picks.length === 3) this.draftAction.focus();
+      else this.focusSelectedHero();
       return;
     }
     this.creating = true;
@@ -433,14 +444,17 @@ export default class InvokeCreation {
     const next = nextDraftAvatar(this.data.avatars, this.drafted);
     if (this.picks.length < 3 && next && this.drafted.has(this.state.avatar)) this.change({type: 'avatar', id: next.id});
     else {
-      this.render();
+      this.render(true);
       this.save();
     }
   }
 
   renderDraft() {
     if (!this.draft) return;
+    this.el.dataset.ready = String(this.picks.length === 3);
     const roster = this.draft.querySelector('#team-draft-picks');
+    this.draft.querySelector('#draft-progress').textContent = this.picks.length === 3
+      ? 'Team ready. Begin training.' : this.picks.length + ' of 3 heroes picked.';
     const template = roster.querySelector('#team-draft-pick-template');
     roster.querySelectorAll('.team-draft-pick').forEach((slot, index) => {
       const pick = this.picks[index];
@@ -448,32 +462,19 @@ export default class InvokeCreation {
       slot.replaceChildren(empty);
       empty.hidden = !!pick;
       slot.classList.toggle('is-empty', !pick);
-      slot.classList.remove('has-preset');
-      slot.style.removeProperty('--draft-pick-art');
+      slot.classList.toggle('is-next', index === this.picks.length);
       if (!pick) return;
 
       const avatar = this.data.avatars.find(avatar => avatar.id === pick.avatar);
       const card = template.content.cloneNode(true);
       const build = pick.preset === null ? null : this.data.builds[avatar.role][pick.preset];
-      const portrait = card.querySelector('.team-draft-portrait');
-      if (portrait) {
-        portrait.src = avatar.portrait;
-        portrait.alt = avatar.name;
-      }
-      const role = card.querySelector('.team-draft-name img');
-      if (role) role.src = `/images/${avatar.role}_icon.png`;
+      card.querySelector('.team-draft-portrait').src = avatar.portrait;
+      card.querySelector('[data-draft-build-name]').textContent = build?.name ?? 'Custom build';
       card.querySelector('strong').textContent = avatar.name;
       const remove = card.querySelector('[data-remove-pick]');
       remove.id = `team-draft-remove-${index}`;
       remove.dataset.removePick = index;
       remove.setAttribute('aria-label', `Remove ${avatar.name}`);
-      if (this.draftAction) {
-        card.querySelector('[data-draft-build-name]').textContent = build?.name ?? 'Custom build';
-        slot.style.setProperty('--draft-pick-art', `url("${avatar.art}")`);
-      } else if (build) {
-        slot.classList.add('has-preset');
-        slot.style.setProperty('--draft-pick-art', `url("${build.art}")`);
-      }
       const skills = card.querySelector('.team-draft-skills');
       [...pick.skills.map(id => this.skills.get(id)), avatar.ultimate].forEach((skill, position) => {
         const image = document.createElement('img');
@@ -487,7 +488,6 @@ export default class InvokeCreation {
       slot.append(card);
     });
     this.draft.querySelector('[name=roster]').value = JSON.stringify(this.picks);
-    if (!this.draftAction) this.draft.querySelector('#team-draft-begin').disabled = this.picks.length !== 3;
   }
 
   destroyed() {

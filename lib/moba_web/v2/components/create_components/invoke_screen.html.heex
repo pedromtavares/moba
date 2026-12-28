@@ -1,0 +1,45 @@
+<dialog id="invoke-screen" aria-labelledby="invoke-screen-title">
+  <header>
+    <img data-preview-portrait alt="" />
+    <div>
+      <small>Ability preview</small>
+      <h2 id="invoke-screen-title"></h2>
+    </div>
+    <button
+      type="button"
+      id="invoke-sound"
+      class="faultline-sound"
+      data-training-sound
+      aria-label="Training sounds"
+      aria-pressed="true"
+    >
+      <span>Sound on</span>
+    </button>
+    <button
+      type="button"
+      id="invoke-closeup"
+      data-invoke-action="closeup"
+      aria-pressed="false"
+    >
+      Close-up
+    </button>
+    <button type="button" id="invoke-screen-close" data-invoke-action="close-preview" autofocus>
+      Back to draft
+    </button>
+  </header>
+  <footer>
+    <div class="invoke-preview-copy" aria-live="polite">
+      <small data-preview-type></small>
+      <strong data-preview-name></strong>
+      <p data-preview-summary></p>
+    </div>
+    <div class="invoke-preview-bar" role="group" aria-label="Play an ability"></div>
+    <span class="invoke-preview-hint">Select an ability to replay</span>
+  </footer>
+  <template id="invoke-preview-ability">
+    <button type="button" data-invoke-action="play-preview">
+      <img alt="" />
+      <span></span>
+    </button>
+  </template>
+</dialog>

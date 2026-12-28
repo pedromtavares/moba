@@ -13,6 +13,40 @@ defmodule MobaWeb.V2.Components.CreateComponents do
 
   embed_templates "create_components/*"
 
+  attr :cache_key, :string, required: true
+
+  def guest_draft(assigns) do
+    avatars = Game.list_creation_avatars()
+    skills = Game.list_creation_skills(1)
+    avatar = Enum.find(avatars, &(&1.code == "juggernaut")) || List.first(avatars)
+    assigns = assign(assigns, avatar: avatar, avatars: avatars, skills: skills)
+
+    ~H"""
+    <%= if @avatar do %>
+      <.ink_draft
+        cache_key={"team-draft-#{@cache_key}"}
+        current_scope={%{user: nil}}
+        current_player={%{hero_collection: [], user_id: nil}}
+        all_avatars={@avatars}
+        avatars={@avatars}
+        skills={@skills}
+        selected_avatar={@avatar}
+        selected_build_index={0}
+        selected_skills={elem(hd(Game.Builds.skill_builds_for(@avatar.role, @skills)), 0)}
+        filter={nil}
+        name={@avatar.name}
+        custom={false}
+        start_page
+        draft_mode
+        draft_record={nil}
+        team_form={to_form(%{}, as: :team)}
+      />
+    <% else %>
+      <p role="alert">The hero roster is unavailable. <a href="/">Return to Browser MOBA</a></p>
+    <% end %>
+    """
+  end
+
   attr :avatars, :list, required: true
   attr :all_avatars, :list, required: true
   attr :blank_collection, :list, default: []
@@ -673,7 +707,7 @@ defmodule MobaWeb.V2.Components.CreateComponents do
     builds =
       Map.new(roles(), fn role ->
         {role,
-         Enum.map(builds_for(role), fn {skills, title} ->
+         Enum.map(Game.Builds.skill_builds_for(role, assigns.skills), fn {skills, title} ->
            %{name: title, art: invoke_build_art(title), skills: Enum.map(skills, &to_string(&1.id))}
          end)}
       end)

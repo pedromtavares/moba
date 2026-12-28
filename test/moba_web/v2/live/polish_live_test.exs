@@ -70,11 +70,4 @@ defmodule MobaWeb.V2.PolishLiveTest do
     {:ok, resend, _} = live(conn, "/users/confirm")
     assert has_element?(resend, "#account-resend-confirmation #resend_confirmation_form")
   end
-
-  test "creation uses the modern surface and shared feedback layer", %{conn: conn} do
-    {:ok, view, _} = live(conn, "/start")
-    assert has_element?(view, "#create-new")
-    assert has_element?(view, "#create-new #invoke-modern")
-    assert has_element?(view, "#game-feedback")
-  end
 end

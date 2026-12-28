@@ -16,11 +16,15 @@ import ListingPager from "./listing_pager";
 import {initGameConfirmations} from "./game_feedback";
 import {initTooltips, hideTooltips} from "./tooltips";
 import {initAnalytics} from "./analytics";
+import {initLanding} from "./landing";
 import {initReturnInvitation} from "./return_invitation";
 import {initGameFullscreen} from "./game_fullscreen";
 import {initTrainingControls} from "./training_controls";
 import {initGameLoading} from "./game_loading";
 import {initActionLoading} from "./action_loading";
+
+const landing = document.getElementById("landing-page");
+if (landing) initLanding(landing, Hooks.InvokeStage);
 
 initGameConfirmations();
 initAnalytics();
@@ -49,18 +53,23 @@ window.addEventListener("phx:page-loading-stop", () => {
   topbar.hide();
 });
 
-let csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content");
-let liveSocket = new LiveSocket("/live", Socket, {
-  hooks: {...Hooks, Formation, CommunityPager, ListingPager: {...ListingPager, hideTooltips}},
-  params: {_csrf_token: csrfToken}
-});
-liveSocket.connect();
+// The public cover and draft share one document. The regular POST enters
+// /training with a player session before the first LiveSocket is created.
+if (!landing) {
+  const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content");
+  const liveSocket = new LiveSocket("/live", Socket, {
+    hooks: {...Hooks, Formation, CommunityPager, ListingPager: {...ListingPager, hideTooltips}},
+    params: {_csrf_token: csrfToken}
+  });
+  liveSocket.connect();
+  window.liveSocket = liveSocket;
+}
 
 window.jQuery = $;
 window.$ = $;
-window.liveSocket = liveSocket;
 
 document.addEventListener('DOMContentLoaded', () => {
+  if (landing) return; // The draft binds its own tooltips when Play free opens it.
   initTooltips();
   document.addEventListener('keydown', (event) => {
     const skillKeys = ['q', 'w', 'e', 'r', 'f'];

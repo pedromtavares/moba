@@ -27,17 +27,28 @@ defmodule MobaWeb.GameController do
         redirect(conn, to: preview_path(conn, ~p"/base"))
 
       true ->
-        counts = %{
-          players: format_number(Admin.players_count()),
-          heroes: format_number(Admin.heroes_count()),
-          matches: format_number(Admin.matches_count())
-        }
-
-        conn
-        |> assign(:counts, counts)
-        |> assign(:preview, true)
-        |> render(:homepage, layout: false)
+        entrance(conn, :landing)
     end
+  end
+
+  def start(conn, _params) do
+    if get_session(conn, :player_id) || conn.assigns.current_user do
+      redirect(conn, to: ~p"/new")
+    else
+      entrance(conn, :draft)
+    end
+  end
+
+  def stats(conn, _params), do: json(conn, totals())
+
+  defp totals, do: %{players: Admin.players_count(), battles: Admin.battles_count()}
+
+  defp entrance(conn, screen) do
+    conn
+    |> assign(:counts, Map.new(totals(), fn {key, value} -> {key, format_number(value)} end))
+    |> assign(:screen, screen)
+    |> assign(:cache_key, get_session(conn, :cache_key))
+    |> render(:homepage, layout: false)
   end
 
   def redirect_preview(conn, _params),

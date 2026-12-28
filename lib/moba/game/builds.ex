@@ -29,7 +29,15 @@ defmodule Moba.Game.Builds do
     }
   end
 
-  def skill_builds_for(role), do: lists_for(role) |> codes_to_skills()
+  # The browser draft already has every selectable level-one skill in memory.
+  def skill_builds_for(role, skills \\ nil) do
+    index = skills && Map.new(skills, &{&1.code, &1})
+
+    for {codes, title} <- lists_for(role) do
+      skills = if index, do: Enum.map(codes, &Map.fetch!(index, &1)), else: Enum.map(codes, &Game.get_current_skill!/1)
+      {skills, title}
+    end
+  end
 
   def skill_build_for(role, index), do: skill_builds_for(role) |> Enum.at(index)
 
@@ -167,18 +175,6 @@ defmodule Moba.Game.Builds do
 
   defp items_difficulty("strong", level) when level > 27, do: "pvp_grandmaster"
   defp items_difficulty(difficulty, _), do: difficulty
-
-  defp codes_to_skills(lists) do
-    lists
-    |> Enum.map(fn {list, desc} ->
-      {
-        Enum.map(list, fn skill_code ->
-          Game.get_current_skill!(skill_code)
-        end),
-        desc
-      }
-    end)
-  end
 
   # ROLES
 

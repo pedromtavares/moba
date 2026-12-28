@@ -1,4 +1,4 @@
-<section id="invoke-roster" class="invoke-roster" aria-label="Hero roster" hidden={@custom && !assigns[:start_page]}>
+<section id="invoke-roster" class="invoke-roster" aria-label="Hero roster" hidden={@custom && !assigns[:draft_mode]}>
   <div :if={!assigns[:start_page]} class="invoke-filters">
     <button
       id="invoke-filter-all"
@@ -29,6 +29,7 @@
       <span aria-hidden="true">↻</span><span>Random</span>
     </button>
   </div>
+  <% page_size = if assigns[:draft_mode], do: 10, else: 12 %>
   <div class="invoke-avatar-strip">
     <button
       :if={!assigns[:start_page]}
@@ -39,7 +40,7 @@
       data-direction="-1"
       aria-label="Previous heroes"
       aria-controls="invoke-avatars"
-      hidden={length(@avatars) <= 12}
+      hidden={length(@avatars) <= page_size}
       disabled
     >
       <span aria-hidden="true">←</span>
@@ -47,11 +48,11 @@
     <div
       id="invoke-avatars"
       class="invoke-avatar-grid"
-      style={"--invoke-columns: #{min(12, max(1, length(@avatars)))}"}
+      style={"--invoke-columns: #{min(page_size, max(1, length(@avatars)))}"}
     >
       <button
         :for={{avatar, index} <- @avatars |> Enum.uniq() |> Enum.sort_by(& &1.name) |> Enum.with_index()}
-        hidden={!assigns[:start_page] && index >= 12}
+        hidden={!assigns[:start_page] && index >= page_size}
         id={"pick-avatar-#{avatar.id}"}
         type="button"
         class="invoke-portrait"
@@ -61,7 +62,7 @@
         aria-pressed={to_string(@selected_avatar.id == avatar.id)}
         aria-label={"Choose #{avatar.name}"}
       >
-        <img src={GH.training_portrait_url(avatar)} alt="" />
+        <img src={GH.training_portrait_url(avatar)} alt="" fetchpriority="low" />
         <span>{avatar.name}</span>
         <span
           :if={Enum.any?(@current_player.hero_collection, &(&1["code"] == avatar.code))}
@@ -81,7 +82,7 @@
       data-direction="1"
       aria-label="Next heroes"
       aria-controls="invoke-avatars"
-      hidden={length(@avatars) <= 12}
+      hidden={length(@avatars) <= page_size}
     >
       <span aria-hidden="true">→</span>
     </button>
