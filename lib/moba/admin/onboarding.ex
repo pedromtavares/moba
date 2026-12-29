@@ -22,7 +22,7 @@ defmodule Moba.Admin.Onboarding do
   ]
 
   @observations [
-    {"training_viewed", "Training visible", "team"},
+    {"training_viewed", "Camp before battle 1", "team"},
     {"battle_screen_ready", "Battle visible", "start"},
     {"attack_clicked", "Attack clicked", "start"},
     {"auto_battle_enabled", "Auto enabled", "start"},
@@ -30,7 +30,7 @@ defmodule Moba.Admin.Onboarding do
     {"battle_disconnected", "Battle disconnected", "start"},
     {"battle_result_visible", "Result visible", "finish"},
     {"continue_training_clicked", "Continue or upgrade clicked", "finish"},
-    {"training_returned", "Back in training", "finish"}
+    {"training_returned", "Camp after battle 1", "finish"}
   ]
 
   @reply [
@@ -42,6 +42,7 @@ defmodule Moba.Admin.Onboarding do
 
   @breakdowns [
     {:release, "Release"},
+    {:opening, "First battle format"},
     {:device, "Screen size"},
     {:mode, "Battle controls"},
     {:outcome, "First result"},
@@ -80,6 +81,15 @@ defmodule Moba.Admin.Onboarding do
       stopped: Enum.count(complete, &(&1["reply"] && !&1["third"])),
       unfinished: Enum.count(complete, &(&1["start"] && !&1["finish"])),
       funnel: metrics(all, @funnel),
+      opening_match:
+        metrics(all, [
+          {"attack", "First hero acted", "opening_match"},
+          {"hero_two", "Second hero acted", "opening_match"},
+          {"hero_three", "Third hero acted", "opening_match"},
+          {"fifth_duel", "Reached duel 5", "opening_match"},
+          {"finish", "Finished 3v3", "opening_match"},
+          {"second", "Started training fight", "opening_match"}
+        ]),
       progress: [
         metric(all, {"win", "Won battle 1", "finish"}),
         metric(all, {"level_up", "Reached level 2+", "team"}),
@@ -135,6 +145,9 @@ defmodule Moba.Admin.Onboarding do
       m["continue_training_clicked"] -> "Clicked continue or upgrade"
       m["battle_result_visible"] -> "Saw the result"
       m["finish"] -> "Finished battle 1"
+      m["fifth_duel"] -> "Reached duel 5"
+      m["hero_three"] -> "Third hero entered combat"
+      m["hero_two"] -> "Second hero entered combat"
       m["third"] -> "Three or more turns"
       m["reply"] && m["attack_clicked_3"] -> "Clicked next attack without a saved turn"
       m["reply"] && m["attack_blocked_during_animation_3"] -> "Tapped during the reply without a later click"
@@ -151,7 +164,7 @@ defmodule Moba.Admin.Onboarding do
 
   defp breakdown(teams, key) do
     teams
-    |> Enum.filter(&(key not in [:mode, :hero, :build] || &1.marks["start"]))
+    |> Enum.filter(&(key not in [:opening, :mode, :hero, :build] || &1.marks["start"]))
     |> Enum.group_by(&(&1[key] || "Unknown"))
     |> Enum.map(fn {name, group} ->
       %{

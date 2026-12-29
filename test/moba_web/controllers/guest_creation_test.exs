@@ -48,9 +48,10 @@ defmodule MobaWeb.GuestCreationTest do
 
     roster = Jason.encode!(Test.TeamHelper.team_picks(%{user: nil}))
     view |> form("#team-draft-launch") |> render_submit(%{roster: roster})
-    assert_redirect(view, "/training")
     player = Game.get_player!(player_id)
     run = Game.TeamRuns.latest(Game.TeamRuns.scope(player), player_id)
+    [opening] = Game.TeamRuns.encounters(Game.TeamRuns.scope(player), run.id)
+    assert_redirect(view, "/matches/#{opening.match_id}")
     assert length(Game.TeamRuns.state(run).heroes |> Map.keys()) == 3
     assert player.current_pve_hero_id == nil
     assert Repo.aggregate(Player, :count) == players
@@ -72,15 +73,19 @@ defmodule MobaWeb.GuestCreationTest do
     params = %{team: "true", roster: Jason.encode!(picks)}
     first = post(session, "/start", params)
     retry = post(session, "/start", params)
-    assert redirected_to(first) == "/training"
-    assert redirected_to(retry) == "/training"
+    assert redirected_to(first) == redirected_to(retry)
     assert get_session(first, :player_id) == get_session(retry, :player_id)
 
     assert {Repo.aggregate(Player, :count), Repo.aggregate(TrainingTeam, :count)} ==
              {elem(counts, 0) + 1, elem(counts, 1) + 1}
 
     player = Game.get_player!(get_session(first, :player_id))
-    assert Game.TeamRuns.active(Game.TeamRuns.scope(player), player.id).phase == "playing"
+    scope = Game.TeamRuns.scope(player)
+    team = Game.TeamRuns.active(scope, player.id)
+    assert team.phase == "engagement"
+    assert [%{kind: :opening_match, match_id: id, turn: 1}] = Game.TeamRuns.encounters(scope, team.id)
+    assert redirected_to(first) == "/matches/#{id}"
+    assert Game.TeamRuns.state(team).turns_left == Moba.turns_per_tier() - 1
     refute get_session(first, :cache_key)
     assert first |> recycle() |> get("/start") |> redirected_to() == "/new"
   end

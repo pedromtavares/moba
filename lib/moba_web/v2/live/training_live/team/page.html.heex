@@ -139,7 +139,7 @@
           <.link
             id="team-resume"
             class="btn battle-primary"
-            navigate={TrainingEncounters.path(e, length(e.battles))}
+            navigate={TrainingEncounters.path(e, if(e.kind != :opening_match, do: length(e.battles)))}
           >
             Resume battle →
           </.link>

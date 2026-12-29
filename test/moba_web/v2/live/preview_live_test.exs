@@ -108,7 +108,7 @@ defmodule MobaWeb.V2.PreviewLiveTest do
     end
   end
 
-  test "guest creation submits and redirects through canonical routes", %{conn: conn} do
+  test "guest creation redirects to the canonical opening match", %{conn: conn} do
     conn = conn |> get("/start") |> recycle()
 
     response =
@@ -117,7 +117,7 @@ defmodule MobaWeb.V2.PreviewLiveTest do
         "roster" => Jason.encode!(Test.TeamHelper.team_picks(%{user: nil}))
       })
 
-    assert redirected_to(response) == "/training"
+    assert redirected_to(response) =~ ~r{^/matches/\d+$}
   end
 
   test "profile defaults to the season leaderboard when it has no ranked hero", %{conn: conn} do

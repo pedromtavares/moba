@@ -130,7 +130,9 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
          {:ok, replay} <- TrainingEncounters.replay(record),
          pending = TeamTraining.active_encounter(run),
          active_match = pending && pending[:id] == record.id,
-         index = a.view_index || a.battle_index || if(active_match, do: length(replay.battles), else: 1),
+         index =
+           a.view_index || a.battle_index ||
+             if(active_match || replay.kind == :opening_match, do: length(replay.battles), else: 1),
          %{} = full <- Enum.at(replay.battles, index - 1),
          active = !!active_match && index == length(replay.battles) && !full.finished,
          true <- if(active, do: match?(%{duel: %{}}, run[:resolution]), else: full.turns != []) do
@@ -171,30 +173,42 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
     {battle, prepared} = display_battle(battle, prepared, team_record)
     first = List.first(battle.turns) || prepared
     initial = CombatScene.opening_turn(first)
-    manual_view = !is_nil(a.battle_index)
+    opening_match = replay.kind == :opening_match
+    manual_view = !is_nil(a.battle_index) || (opening_match && active_match)
     scene_id = "training-#{replay.id}-#{index}"
     scene_battle = %{battle | id: scene_id}
     scene = CombatScene.build(scene_battle, initial, prepared, %{id: -1})
-    status = if battle.finished && battle.winner_player_id == -1, do: "You Win", else: scene.status
-    scene = %{scene | context: "Team training", status: status}
+    complete = battle.finished && index == length(replay.battles) && replay.status == :finished
+
+    status =
+      cond do
+        opening_match && complete -> if replay.winner == :radiant, do: "You Win", else: "Defeat"
+        opening_match && battle.finished -> "Knockout"
+        battle.finished && battle.winner_player_id == -1 -> "You Win"
+        true -> scene.status
+      end
+
+    scene = %{scene | context: if(opening_match, do: "3v3", else: "Team training"), status: status}
     frame = "#{scene_id}:#{shown}:#{a.mode_token}"
 
     transition =
       !!active_match && !!full.finished && index < length(replay.battles) && is_nil(a.replay_turns) &&
-        (!manual_view || mode == :match)
+        (is_nil(a.battle_index) || mode == :match)
 
     automatic_turn =
       active &&
         (mode != :none || (manual_view && (prepared.attacker.player_id != -1 || Helper.disabled?(prepared.attacker))))
 
     enabled = mode != :none || automatic_turn || transition
+    encounter = encounter_info(replay, index, battle)
 
     scene =
       Map.merge(scene, %{
         turnDeadline: nil,
         fullReplay: true,
+        openingMatch: if(opening_match, do: opening_prompt(encounter, battle)),
         lineups: lineups(replay, battle),
-        encounter: encounter_info(replay, index, battle),
+        encounter: encounter,
         trainingPlayback: %{enabled: enabled, frame: frame}
       })
 
@@ -210,10 +224,12 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
 
     next_encounter = if pending && pending[:id] != replay.id && pending[:battle_ids] not in [nil, []], do: pending
 
-    first_battle = replay.kind == :farm && replay.turn == 1 && run[:first_team] == true
+    first_battle = replay.kind in [:farm, :opening_match] && replay.turn == 1 && run[:first_team] == true
+    skill = if opening_match && can_act, do: opening_skill(control_turn), else: Engine.preselected_skill(control_turn)
 
     progress =
       for grant <- Map.get(replay, :first_victory, []),
+          complete,
           do: Map.put(grant, :avatar, run.heroes[grant.id].hero.avatar)
 
     upgrade =
@@ -232,36 +248,40 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
           {"training-continue", ~p"/teams/#{team_record.id}", "View team"}
 
         upgrade ->
-          {"training-continue", ~p"/training?#{[run: team_record.id, upgrade: 1]}", "Upgrade skills"}
+          label = if opening_match, do: "Upgrade #{roster_name(run.heroes[run.selected].hero)}", else: "Upgrade skills"
+          {"training-continue", ~p"/training?#{[run: team_record.id, upgrade: 1]}", label}
 
         true ->
           {"training-continue", home_path(a.training_team_id), "Continue training"}
       end
 
     assign(socket,
+      opening_match: opening_match,
+      handoff: if(opening_match && transition, do: Enum.at(replay.battles, index)),
+      onboarding_turn: Enum.reduce(Enum.take(replay.battles, index - 1), shown + 1, &(length(&1.turns) + &2)),
       first_progress: progress,
       upgrade_skills: upgrade,
-      onboarding_battle: first_battle && is_nil(team_record.user_id),
+      onboarding_battle: first_battle && is_nil(team_record.user_id) && (active || transition || complete),
       onboarding_victory:
-        is_nil(team_record.user_id) && replay.kind == :farm &&
+        is_nil(team_record.user_id) && replay.kind in [:farm, :opening_match] &&
           (progress != [] || (active && TeamTraining.opening_reward_pending?(run))),
       your_turn_cue:
-        first_battle && TeamTraining.onboarding?(run) && can_act && shown >= 2 &&
-          List.last(battle.turns).attacker.player_id != -1,
+        first_battle && TeamTraining.onboarding?(run) && can_act &&
+          ((opening_match && shown == 0) || (shown >= 2 && List.last(battle.turns).attacker.player_id != -1)),
       continue_id: continue_id,
       continue_path: continue_path,
       continue_label: continue_label,
       earned_league:
         if(
           full.finished && index == length(replay.battles) &&
-            Map.get(replay, :winner) == :radiant && replay.kind != :farm,
+            Map.get(replay, :winner) == :radiant && replay.kind in [:boss, :league],
           do:
             if(replay.kind == :boss,
               do: 6,
               else: replay.league_tier + 1
             )
         ),
-      engagement_complete: full.finished && index == length(replay.battles) && Map.get(replay, :status) == :finished,
+      engagement_complete: complete,
       team_record: team_record,
       replay: replay,
       index: index,
@@ -292,10 +312,32 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
       current_player: %{id: -1},
       event_target: a.myself,
       turn_timer: 0,
-      skill: Engine.preselected_skill(control_turn),
+      skill: skill,
       last_turn: List.last(battle.turns)
     )
   end
+
+  defp opening_prompt(%{duel: 1}, _) do
+    %{title: "3v3", copy: "Defeat all three rivals to reach level 2."}
+  end
+
+  defp opening_prompt(%{entering: ["right"]}, battle) do
+    %{title: "#{roster_name(battle.defender)} enters", copy: "#{roster_name(battle.attacker)} stays in."}
+  end
+
+  defp opening_prompt(_, battle) do
+    %{title: "#{roster_name(battle.attacker)} enters", copy: "Take down #{roster_name(battle.defender)}."}
+  end
+
+  # Show how a drafted recovery skill answers the first hit. A locked
+  # second cast and the player's own selection always take precedence.
+  defp opening_skill(%{number: 3, attacker: %{double_skill: nil} = hero} = turn)
+       when hero.current_hp < hero.total_hp do
+    Enum.find(hero.skill_order, &(&1 && &1.code in ["decay", "death_pulse"] && Engine.can_use_resource?(turn, &1))) ||
+      Engine.preselected_skill(turn)
+  end
+
+  defp opening_skill(turn), do: Engine.preselected_skill(turn)
 
   # A duel can be opened directly or after a full navigation. Only the
   # preceding pairing can leave marks on a hero who stayed on the field.

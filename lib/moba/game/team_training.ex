@@ -95,7 +95,8 @@ defmodule Moba.Game.TeamTraining do
                {:error, _} = error -> {:halt, error}
              end
            end) do
-      {:ok, begin_run(run)}
+      team = build_team(run)
+      {:ok, if(onboarding?(team), do: opening_match(team), else: refresh_targets(team, team.order))}
     end
   end
 
@@ -113,7 +114,11 @@ defmodule Moba.Game.TeamTraining do
 
   def name_team(_, run, _), do: {:ok, run}
 
-  def begin_run(%{phase: :draft, picks: [_, _, _]} = run) do
+  # Restarts keep the original builds and go straight back to camp.
+  def begin_run(%{phase: :draft, picks: [_, _, _]} = run), do: run |> build_team() |> refresh_targets(run.order)
+  def begin_run(run), do: run
+
+  defp build_team(run) do
     run =
       %{run | started_at: NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)}
       |> Map.put_new_lazy(:first_team, fn -> Game.TeamRuns.first_team?(run.player_id) end)
@@ -136,10 +141,37 @@ defmodule Moba.Game.TeamTraining do
         {id, restore(%{h | hero: hero})}
       end)
 
-    %{run | phase: :playing, heroes: heroes} |> sync_progress() |> refresh_targets([1, 2, 3])
+    sync_progress(%{run | phase: :playing, heroes: heroes})
   end
 
-  def begin_run(run), do: run
+  # Opponents use full level-one builds, but only the drafted team gets starter gear.
+  defp opening_match(run) do
+    excluded = excluded_avatar_codes(run, [])
+
+    opponents =
+      run.catalog.avatars
+      |> Enum.filter(&(is_nil(&1.level_requirement) && &1.code not in excluded))
+      |> Enum.take_random(3)
+      |> Enum.with_index(1001)
+      |> Enum.map(fn {avatar, id} ->
+        unit = Loadouts.build_loadout(run.catalog, avatar, :dire, id, 0)
+        order = Game.Skills.default_skill_order(unit.hero.skills)
+        %{unit | hero: %{unit.hero | bot_difficulty: "moderate", skill_order: order}, auto_buy: false, final_build: []}
+      end)
+
+    if length(opponents) == 3 do
+      encounter(
+        %{run | turns_left: run.turns_left - 1},
+        :opening_match,
+        run.order,
+        opponents,
+        "Opening match",
+        farm_reward("weak", 0)
+      )
+    else
+      refresh_targets(run, run.order)
+    end
+  end
 
   def select(%{phase: :playing} = run, id) when id in [1, 2, 3], do: %{run | selected: id}
   def select(run, _), do: run
@@ -380,7 +412,8 @@ defmodule Moba.Game.TeamTraining do
 
   defp encounter(run, kind, ids, opponents, label, reward) do
     run = sync_progress(run)
-    type = if kind == :farm, do: "pve", else: "league"
+    # The opener uses the league elimination queue with unboosted HP and energy.
+    type = if kind in [:farm, :opening_match], do: "pve", else: "league"
     radiant = Enum.map(ids, &restore(run.heroes[&1], type))
     opponents = if kind == :boss, do: opponents, else: Enum.map(opponents, &restore/1)
     duel = Combat.new_duel(hd(radiant), hd(opponents), type: type, initiative: :training)
@@ -418,7 +451,7 @@ defmodule Moba.Game.TeamTraining do
         unit = e.units[h.id]
 
         unit =
-          if e.kind == :farm do
+          if e.kind in [:farm, :opening_match] do
             hero = %{unit.hero | pve_current_turns: run.turns_left}
             defender = hd(e.dire).hero
 
@@ -434,14 +467,16 @@ defmodule Moba.Game.TeamTraining do
         Map.put(heroes, h.id, if(unit.hp <= 0, do: fallen(unit), else: unit))
       end)
 
-    turns_left = if e.kind == :farm, do: heroes[hd(e.radiant).id].hero.pve_current_turns, else: run.turns_left
+    turns_left =
+      if e.kind in [:farm, :opening_match], do: heroes[hd(e.radiant).id].hero.pve_current_turns, else: run.turns_left
+
     run = %{run | turns_left: turns_left}
 
     mode = if e.kind == :farm, do: e.reward_mode, else: :shared
     e = %{e | reward_mode: mode}
     recipients = if mode == :shared, do: run.order, else: [e.recipient]
 
-    opening = won && e.kind == :farm && opening_reward_pending?(run)
+    opening = won && e.kind in [:farm, :opening_match] && opening_reward_pending?(run)
     xp_pool = if opening, do: target_xp(run, e.reward), else: e.reward
     rewards = if won, do: capped_rewards(heroes, recipients, run.order, e.reward, xp_pool), else: []
 
@@ -483,7 +518,7 @@ defmodule Moba.Game.TeamTraining do
       Map.new(heroes, fn {id, h} ->
         recovered =
           cond do
-            won && e.kind == :league -> revive(h)
+            e.kind == :opening_match || (won && e.kind == :league) -> revive(h)
             dead?(h) -> fallen(h)
             true -> restore(h)
           end
@@ -506,7 +541,7 @@ defmodule Moba.Game.TeamTraining do
 
     run =
       case e.kind do
-        :farm ->
+        target when target in [:farm, :opening_match] ->
           run
 
         :league ->

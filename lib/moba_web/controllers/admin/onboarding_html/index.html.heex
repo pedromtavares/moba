@@ -69,7 +69,7 @@
         <section class="ob-panel">
           <h2>Battle funnel</h2>
           <p>
-            Share of all first teams. Median times run from creation to battle, from each start to first action or finish and between battles.
+            Share of all first teams. The opening 3v3 starts when the team is saved. All its duels count as battle 1. Battle 2 is a separate training fight.
           </p>
           <ol id="battle-funnel">
             <li :for={step <- @report.funnel} id={"funnel-#{step.key}"}>
@@ -96,10 +96,17 @@
           </p>
         </section>
 
+        <section :if={hd(@report.opening_match).base > 0} class="ob-panel">
+          <h2>Opening 3v3</h2>
+          <p>
+            Each hero counts on their first saved action, including automatic play. Duel 5 means both teams are down to their last hero.
+          </p>
+          <.metrics id="opening-match" heading="Step" steps={@report.opening_match} />
+        </section>
         <section class="ob-panel ob-feature">
           <h2>After the opponent’s reply</h2>
           <p>
-            First battles that continued past a player turn and an enemy response. Automatic play can save turn three without a click.
+            Only the opening duel counts here. Automatic play can save turn three without a click.
           </p>
           <.metrics :if={@report.tracked > 0} id="second-attack" heading="Step" steps={@report.reply} />
           <p :if={@report.tracked == 0} class="ob-placeholder">Waiting for new teams with turn tracking.</p>
@@ -118,7 +125,7 @@
         <section class="ob-panel">
           <h2>In the browser</h2>
           <p>
-            Tracking available for {@report.tracked} of {@report.total} teams. Battle signals use starts, result and return signals use finishes.
+            Tracking available for {@report.tracked} of {@report.total} teams. The opening 3v3 skips the first camp visit. Result and return rates use finishes.
           </p>
           <.metrics :if={@report.tracked > 0} id="browser-steps" heading="Observation" steps={@report.observations} />
           <p :if={@report.tracked == 0} class="ob-placeholder">Browser observations begin with the tracking release.</p>

@@ -26,6 +26,46 @@
   35% { filter: brightness(1.2); transform: translateY(-3px); }
 }
 
+.game-page [data-opening-match] #battle-page:has(#training-field) {
+  #battle-ready p { text-wrap: balance; }
+  @media (max-width: 767px) {
+    #training-battle-result .battle-continue-hotkey { display: none; }
+  }
+  #battle-bar .battle-active-turn .action-submit > .col {
+    flex-direction: column;
+    align-items: stretch;
+    scroll-margin-block: 8px;
+  }
+  #opening-skill-tip {
+    max-width: 45ch; min-height: 2.5em; margin: 7px auto 0;
+    color: #fff0cf; font: 800 clamp(13px,1.1vw,17px)/1.25 'Nunito',sans-serif;
+    text-wrap: balance; text-shadow: 0 1px 4px #080e23;
+  }
+  @media (min-width: 1100px) {
+    &:has(.battle-active-turn) .combat-stage {
+      --fl-frame: clamp(270px, 100svh - 294px - var(--command-size) - var(--fl-tools), 900px);
+    }
+  }
+  @media (max-width: 767px) and (max-height: 790px) {
+    &:has(.battle-active-turn) .combat-stage {
+      --fl-tools: 36px;
+      --fl-frame: clamp(210px, 100svh - 480px, 310px);
+      .stage-build-loadout { display: none; }
+    }
+  }
+  &:has(#combat-stage[data-presenting=true]) #opening-skill-tip { visibility: hidden; }
+  #opening-handoff {
+    display: flex; justify-content: center; align-items: center; gap: .8em;
+    color: #ffe8be; font: 800 clamp(14px,2vw,22px)/1 'Nunito',sans-serif;
+    text-align: left;
+    span { display: grid; gap: 4px; font-size: .78em; text-transform: uppercase; letter-spacing: .09em; }
+    strong { color: white; font: 400 clamp(21px,3.5vw,40px)/1 var(--fl-display); text-transform: uppercase; }
+    img { border: 2px solid #ffcf79; border-radius: 50%; object-fit: cover; }
+    .ui-icon { color: #ffb94f; flex-shrink: 0; }
+  }
+  &:has(#combat-stage[data-presenting=true]) #opening-handoff { visibility: hidden; }
+}
+
 .game-page #battle-page:has(#training-field) #battle-bar #training-battle-result[data-first-victory] {
   --space: clamp(6px,1.2svh,14px);
   .victory-crest { width: clamp(100px,min(38cqw,23svh),245px); }

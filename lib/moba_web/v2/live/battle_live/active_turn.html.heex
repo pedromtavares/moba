@@ -1,4 +1,5 @@
-<% training? = @preview && @battle.type in ["pve", "league"] %>
+<% training? = @preview && @battle.type in ["pve", "league"]
+opening_match? = assigns[:opening_match] && !@controls_disabled %>
 <section
   class="battle-active-turn"
   aria-label={"Choose an action for #{@hero.name}"}
@@ -14,12 +15,13 @@
         aria-keyshortcuts="Space"
         data-skill={@skill && @skill.id}
         data-hero={@hero.id}
+        aria-describedby={opening_match? && "opening-skill-tip"}
         disabled={Map.get(assigns, :controls_disabled, false)}
       >
         <span class="loading-text">
           <% verb = if Map.get(assigns, :controls_disabled, false), do: "Resolving…", else: "Attack with" %>
           <%= if training? do %>
-            <span :if={assigns[:your_turn_cue]} id="training-your-turn" role="status" phx-hook="YourTurn">
+            <span :if={assigns[:your_turn_cue]} id="training-your-turn" role="status" phx-hook="OnboardingReveal">
               <.icon name="game-swords" /> Your turn
             </span>
             <span class="attack-verb">{verb}</span>
@@ -32,6 +34,9 @@
           <kbd class="attack-hotkey" aria-hidden="true">SPACE</kbd>
         </span>
       </button>
+      <p :if={opening_match?} id="opening-skill-tip" aria-live="polite">
+        {Game.SkillDescriptions.summary(@skill || Moba.basic_attack())}
+      </p>
       <.turn_timer preview={@preview} battle={@battle} last_turn={@last_turn} hero={@hero} turn_timer={@turn_timer} />
     </div>
   </div>
@@ -60,6 +65,7 @@
                   phx-value-id={skill.id}
                   data-index={index}
                   data-name={skill.name}
+                  data-opening-tip={opening_match? && Game.SkillDescriptions.summary(skill)}
                   data-cast={training? && skill.code}
                   class={"skill-img can-use #{if @skill && @skill.code == skill.code, do: "current-skill"}"}
                   role={@preview && "button"}
@@ -98,6 +104,7 @@
             data-toggle="tooltip"
             title={TT.basic_attack_tooltip()}
             data-name="Basic Attack"
+            data-opening-tip={opening_match? && Game.SkillDescriptions.summary(Moba.basic_attack())}
             data-cast={training? && "basic_attack"}
             class={"skill-img can-use #{unless @skill, do: "current-skill"}"}
             data-resource=""

@@ -3,8 +3,9 @@
   class="team-manual-encounter"
   phx-hook={if @onboarding_battle || @onboarding_victory, do: "OnboardingBattle"}
   data-onboarding-team={if @onboarding_battle || @onboarding_victory, do: @training_team_id}
-  data-onboarding-turn={if @onboarding_battle, do: @shown_turns + 1}
+  data-onboarding-turn={if @onboarding_battle, do: @onboarding_turn}
   data-onboarding-auto={if @onboarding_battle, do: to_string(@auto_mode != :none)}
+  data-opening-match={if @opening_match, do: @index}
   data-training-encounter
   data-active={to_string(@active)}
 >
@@ -43,7 +44,18 @@
         </div>
       </div>
     </:actions>
-    <:result><.result_bar {assigns} /></:result>
+    <:result>
+      <%= if @handoff do %>
+        <div id="opening-handoff" role="status">
+          <img src={GH.training_portrait_url(@handoff.attacker.avatar)} width="54" height="54" alt="" />
+          <span>Up next <strong>{roster_name(@handoff.attacker)}</strong></span>
+          <.icon name="game-swords" />
+          <strong>{roster_name(@handoff.defender)}</strong>
+        </div>
+      <% else %>
+        <.result_bar {assigns} />
+      <% end %>
+    </:result>
     <:footer :if={!@manual_view}><.encounter_footer {assigns} /></:footer>
     <:log_header>
       <div class="training-combat-log-heading">

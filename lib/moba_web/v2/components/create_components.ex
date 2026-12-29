@@ -37,6 +37,7 @@ defmodule MobaWeb.V2.Components.CreateComponents do
         name={@avatar.name}
         custom={false}
         start_page
+        opening_match
         draft_mode
         draft_record={nil}
         team_form={to_form(%{}, as: :team)}

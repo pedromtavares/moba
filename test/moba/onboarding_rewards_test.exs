@@ -2,11 +2,89 @@ defmodule Moba.OnboardingRewardsTest do
   use Moba.DataCase, async: true
   import Test.TeamHelper
   alias Moba.Game.TeamTraining
+  alias Moba.Game.Training.Combat
 
   setup do
     player = Game.create_player!(%{})
     scope = %{user: nil, player_id: player.id}
     %{scope: scope, run: team_state(scope, player)}
+  end
+
+  test "the winner stays in with remaining health and energy and a sweep levels the reserves too", ctx do
+    run = ctx |> opening_run() |> simple_league()
+    e = TeamTraining.active_encounter(run)
+    [first, second | _] = e.dire
+    duel = Combat.new_duel(%{e.units[1] | energy: 3}, simple_unit(first, 100, 20))
+    e = %{e | duel: duel, battles: [duel.battle]}
+    won = finish_team(%{run | encounters: [e], resolution: %{duel: duel}}, ctx.scope)
+    [opening, next, _] = battles = hd(won.encounters).battles
+    assert Enum.map(battles, & &1.attacker_id) == [1, 1, 1]
+    assert next.defender_id == second.id
+    survivor = List.last(opening.turns).attacker
+    assert survivor.current_hp < survivor.total_hp
+    assert survivor.current_mp < survivor.total_mp
+    assert hd(next.turns).attacker.starting_hp == survivor.current_hp
+    assert hd(next.turns).attacker.starting_mp == survivor.current_mp
+    assert %{league_tier: 0, league_successes: 0, league_attempts: 0} = won
+    assert TeamTraining.roster_alive?(won)
+    assert Enum.all?(TeamTraining.team(won), &(&1.hero.level == 2 && &1.hero.skill_levels_available == 1))
+  end
+
+  test "the opposing team has full level-one skills and stats without starter items", ctx do
+    run = opening_run(ctx)
+    e = TeamTraining.active_encounter(run)
+    assert e.kind == :opening_match
+    assert Enum.uniq_by(e.dire ++ e.radiant, & &1.hero.avatar.code) |> length() == 6
+
+    for unit <- e.radiant do
+      assert unit.hero.items != []
+      assert unit.hp == Game.Training.Loadouts.max_hp(unit)
+      assert unit.energy == Game.Training.Loadouts.max_energy(unit)
+    end
+
+    opening = Combat.next_turn(e.duel)
+    assert opening.attacker.total_hp == hd(e.radiant).hp
+    assert opening.attacker.total_mp == hd(e.radiant).energy
+
+    for %{hero: hero} = unit <- e.dire do
+      assert hero.level == 1
+      assert hero.total_hp == hero.avatar.total_hp
+      assert hero.atk == hero.avatar.atk
+      assert hero.armor == hero.avatar.armor
+      assert hero.items == []
+      assert hero.item_order == []
+      assert hero.inventory_order == []
+      assert unit.inventory == []
+      assert unit.final_build == []
+      refute unit.auto_buy
+      assert length(hero.skills) == 4
+      assert Enum.all?(hero.skills, &(&1.level == 1))
+      assert Enum.reject(hero.skills, & &1.ultimate) == run.catalog.builds[hero.avatar_id].skills
+      assert Enum.filter(hero.skills, & &1.ultimate) == [hero.avatar.ultimate]
+      assert hero.skill_order == Game.Skills.default_skill_order(hero.skills)
+    end
+  end
+
+  test "losing the opening 3v3 refunds one turn, restores the team and keeps the first-win reward", ctx do
+    run = opening_run(ctx)
+    e = TeamTraining.active_encounter(run)
+    # Force each hero to fall to the opponent's first hit.
+    units = Enum.reduce(run.order, e.units, fn id, units -> Map.update!(units, id, &simple_unit(&1, 1, 1)) end)
+    duel = Combat.new_duel(units[1], hd(e.dire))
+    e = %{e | units: units, duel: duel, battles: [duel.battle]}
+    lost = finish_team(%{run | encounters: [e], resolution: %{duel: duel}}, ctx.scope)
+    assert %{phase: :playing, turn: 2, league_attempts: 0} = lost
+    assert lost.turns_left == Moba.turns_per_tier()
+    assert lost.last_result.winner == :dire
+    assert lost.last_result.rewards == []
+    assert TeamTraining.roster_alive?(lost)
+    assert Enum.map(hd(lost.encounters).battles, & &1.attacker_id) == run.order
+    assert Enum.uniq(Enum.map(hd(lost.encounters).battles, & &1.defender_id)) == [hd(e.dire).id]
+    assert TeamTraining.opening_reward_pending?(lost)
+    first = win(lost, ctx.scope)
+    assert hd(first.encounters).reward_totals == %{gold: 1500, xp: 1800}
+    assert TeamTraining.target_xp(first, 1500) == 1500
+    assert TeamTraining.restart(ctx.scope, first).phase == :playing
   end
 
   test "only the first shared Easy win tops up XP, including after a loss", %{scope: scope, run: run} do
@@ -54,6 +132,13 @@ defmodule Moba.OnboardingRewardsTest do
       assert hd(normal.encounters).reward_totals == %{gold: 1500, xp: 1500}
       refute hd(normal.encounters)[:first_victory]
     end
+  end
+
+  defp opening_run(ctx) do
+    player = Game.get_player!(ctx.scope.player_id)
+    draft = TeamTraining.draft(ctx.scope, player, ctx.run.catalog)
+    {:ok, run} = TeamTraining.prepare_run(ctx.scope, draft, team_picks(ctx.scope), nil)
+    run
   end
 
   defp win(run, scope, index \\ 0) do

@@ -20,7 +20,7 @@ defmodule Moba.Game.Training.PerfectRun do
   def team?(run) do
     farm = Enum.sum(Enum.map(run.heroes, fn {_, h} -> farm(h.hero) end))
     encounter = Moba.Game.TeamTraining.active_encounter(run)
-    pending_turn = if encounter && encounter.kind == :farm, do: 1, else: 0
+    pending_turn = if encounter && encounter.kind in [:farm, :opening_match], do: 1, else: 0
 
     qualifies?(
       farm,

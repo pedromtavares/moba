@@ -67,29 +67,41 @@ defmodule Moba.Admin.Onboarding.Cohort do
     |> Enum.group_by(& &1.training_team_id)
   end
 
-  # A battle row may be saved again after it finishes. Only the last turn
-  # tells us whether it was actually finished inside the observation window.
+  # Count the opening 3v3 by its match outcome. Only the first pairing
+  # belongs in the turn-three funnel. Use the last saved turn for timing
+  # because a later skill upgrade can rewrite a finished match.
   defp battles(ids, now) do
     from(b in Battle,
       join: e in assoc(b, :training_encounter),
       join: t in assoc(b, :training_team),
       left_join: a in assoc(b, :turns),
-      where: b.training_team_id in ^ids and b.training_index == 1 and is_nil(b.match_id),
-      where: b.inserted_at <= ^now and b.inserted_at < datetime_add(t.inserted_at, 1, "day"),
-      where: e.turn <= 2 or b.winner_player_id == t.player_id,
-      group_by: [b.id, e.turn],
+      left_join: m in assoc(b, :match),
+      where: b.training_team_id in ^ids,
+      where: e.turn == 1 or (is_nil(b.match_id) and (e.turn == 2 or b.winner_player_id == t.player_id)),
+      group_by: [e.id, t.id, m.id],
+      having: min(b.inserted_at) <= ^now and min(b.inserted_at) < datetime_add(t.inserted_at, 1, "day"),
       order_by: e.turn,
       select: %{
-        id: b.id,
-        team: b.training_team_id,
+        id: min(b.id),
+        team: t.id,
         number: e.turn,
-        start: b.inserted_at,
-        finished: b.finished,
-        won: b.winner_player_id == b.attacker_player_id,
+        start: min(b.inserted_at),
+        opening_match: not is_nil(m.id),
+        finished: coalesce(m.phase == "finished", fragment("bool_and(?)", b.finished)),
+        opening_finished: filter(count(b.id), b.training_index == 1 and b.finished) > 0,
+        won:
+          filter(count(b.id), (is_nil(m.id) and b.winner_player_id == t.player_id) or m.winner_id == t.player_id) > 0,
         first: min(a.inserted_at),
         attack: filter(min(a.inserted_at), fragment("?->>'player_id' = '-1'", a.attacker)),
-        reply: filter(min(a.inserted_at), a.number == 2 and fragment("?->>'player_id' = '-2'", a.attacker)),
-        third: filter(min(a.inserted_at), a.number == 3),
+        reply:
+          filter(
+            min(a.inserted_at),
+            b.training_index == 1 and a.number == 2 and fragment("?->>'player_id' = '-2'", a.attacker)
+          ),
+        third: filter(min(a.inserted_at), b.training_index == 1 and a.number == 3),
+        hero_two: filter(min(a.inserted_at), not is_nil(m.id) and fragment("?->>'hero_id' = '2'", a.attacker)),
+        hero_three: filter(min(a.inserted_at), not is_nil(m.id) and fragment("?->>'hero_id' = '3'", a.attacker)),
+        fifth_duel: filter(min(b.inserted_at), b.training_index == 5),
         last: max(a.inserted_at)
       }
     )
@@ -156,8 +168,12 @@ defmodule Moba.Admin.Onboarding.Cohort do
         "start" => first && first.start,
         "turn" => first && first.first,
         "attack" => first && first.attack,
-        "reply" => reply && (!first.finished || first.third) && reply,
+        "reply" => reply && (!first.opening_finished || first.third) && reply,
         "third" => first && first.third,
+        "opening_match" => first && first.opening_match && first.start,
+        "hero_two" => first && first.hero_two,
+        "hero_three" => first && first.hero_three,
+        "fifth_duel" => first && first.fifth_duel,
         "finish" => finished,
         "win" => finished && first.won && finished,
         "first_win" => first_win && first_win.last,
@@ -175,6 +191,7 @@ defmodule Moba.Admin.Onboarding.Cohort do
       tracked: !is_nil(created),
       device: Enum.find_value(events, & &1.device) || "Unknown",
       release: (created && created.release) || "Before tracking",
+      opening: if(first, do: if(first.opening_match, do: "Opening 3v3", else: "1v1 target")),
       hero: pick && pick.hero,
       build: pick && pick.build,
       mode:

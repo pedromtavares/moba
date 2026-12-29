@@ -20,7 +20,7 @@ defmodule MobaWeb.OnboardingControllerTest do
     assert Enum.all?(Repo.all(Event), &(&1.visit_id == visit && &1.device == "mobile"))
 
     created = recycle(draft) |> post(~p"/start", team: "true", roster: Jason.encode!(team_picks(%{user: nil})))
-    assert redirected_to(created) == "/training"
+    assert redirected_to(created) =~ ~r{^/matches/\d+$}
     refute get_session(created, :onboarding_visit_id)
     player_id = get_session(created, :player_id)
     team = Game.TeamRuns.latest(%{user: nil, player_id: player_id}, player_id)
@@ -29,7 +29,8 @@ defmodule MobaWeb.OnboardingControllerTest do
     assert event.visit_id == visit
     assert is_binary(event.release)
     record(recycle(created), %{event: "landing_viewed", device: "desktop"})
-    assert Repo.aggregate(Event, :count) == 7
+    assert Repo.get_by!(Event, event: "battle_started").training_team_id == team.id
+    assert Repo.aggregate(Event, :count) == 8
 
     report = Admin.Onboarding.report(%{user: %{is_admin: true}}, %{})
     assert report.visits == 1

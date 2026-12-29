@@ -283,11 +283,35 @@ defmodule MobaWeb.V2.TeamLiveTest do
       "team" => %{"name" => "Guest override"}
     })
 
-    assert_redirect(view, "/training")
     record = TeamRuns.get!(scope, record.id)
+    [opening] = TeamRuns.encounters(scope, record.id)
+    assert_redirect(view, "/matches/#{opening.match_id}")
     assert record.name == nil
     assert TeamRuns.state(record).name == nil
     assert Enum.all?(TeamTraining.team(TeamRuns.state(record)), &(&1.hero.name == &1.hero.avatar.name))
+  end
+
+  test "an Initiate drafts directly into the opening match only once" do
+    {scope, player} = team_account(0)
+    conn = build_conn() |> log_in_user(scope.user) |> put_session(:player_id, player.id)
+    roster = Jason.encode!(team_picks(scope))
+
+    {:ok, draft, _} = live(conn, "/new")
+    assert has_element?(draft, "#team-draft-page[data-opening-match=true]")
+    draft |> form("#team-draft-launch") |> render_submit(%{roster: roster})
+    team = TeamRuns.active(scope, player.id)
+    [opening] = TeamRuns.encounters(scope, team.id)
+    assert_redirect(draft, "/matches/#{opening.match_id}")
+    assert {:ok, _} = TeamRuns.update(scope, team, &finish_team(&1, scope))
+
+    {:ok, later, _} = live(conn, "/new")
+    assert has_element?(later, "#team-draft-page[data-opening-match=false]")
+    later |> form("#team-draft-launch") |> render_submit(%{roster: roster})
+    assert_redirect(later, "/training")
+    next = TeamRuns.active(scope, player.id)
+    assert next.id != team.id
+    assert TeamRuns.state(next).turns_left == Moba.turns_per_tier()
+    assert TeamRuns.encounters(scope, next.id) == []
   end
 
   test "team routes accept accounts and guests but still require a player session", %{conn: conn} do

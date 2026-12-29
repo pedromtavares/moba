@@ -56,7 +56,7 @@ defmodule MobaWeb.V2.BattlesLive do
       socket.assigns.current_scope
       |> TeamRuns.encounters(run.id)
       |> Enum.reverse()
-      |> Enum.split_with(&(&1.kind == :farm))
+      |> Enum.split_with(&(&1.kind in [:farm, :opening_match]))
 
     assign(socket,
       history_tab: "ganks",

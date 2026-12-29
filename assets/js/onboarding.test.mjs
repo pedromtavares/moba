@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {OnboardingBattle, OnboardingTraining, YourTurn} from './onboarding.js';
+import {OnboardingBattle, OnboardingTraining, OnboardingReveal} from './onboarding.js';
 
 function browser(t) {
   const calls = [];
@@ -123,18 +123,42 @@ test('a first win on a retry never overwrites the first-battle observations', t 
   hook.destroyed();
 });
 
-test('the cue only brings an offscreen button into view after playback reveals it', t => {
+test('auto match is enabled once across a knockout and the next hero taking over', t => {
+  const {names} = browser(t);
+  const dataset = {onboardingTeam: '48', active: 'true', onboardingTurn: '1', onboardingAuto: 'true'};
+  const hook = {...OnboardingBattle, el: {dataset, querySelector: () => null}};
+  hook.mounted();
+  dataset.active = 'false';
+  hook.updated();
+  dataset.onboardingTurn = '4';
+  dataset.active = 'true';
+  hook.updated();
+  assert.deepEqual(names(), ['auto_battle_enabled']);
+  hook.destroyed();
+});
+
+test('the cue brings the attack and skill explanation into view together, only when offscreen and ready', t => {
   browser(t);
   for (const bottom of [560, 780]) {
-    const button = {getBoundingClientRect: () => ({top: bottom - 52, bottom}), scrollIntoView: t.mock.fn()};
-    const el = {closest: selector => selector === 'button' ? button : null};
-    const hook = {...YourTurn, el};
+    const action = {getBoundingClientRect: () => ({top: bottom - 95, bottom}), scrollIntoView: t.mock.fn()};
+    const el = {closest: selector => selector === '.action-submit' ? action : null};
+    const hook = {...OnboardingReveal, el};
     hook.mounted();
     hook.size.callback([{contentRect: {height: 0}}]);
-    assert.equal(button.scrollIntoView.mock.callCount(), 0);
+    assert.equal(action.scrollIntoView.mock.callCount(), 0);
     hook.size.callback([{contentRect: {height: 24}}]);
-    assert.equal(button.scrollIntoView.mock.callCount(), Number(bottom > 667));
+    assert.equal(action.scrollIntoView.mock.callCount(), Number(bottom > 667));
     assert.deepEqual(hook.size.nodes, []);
     hook.destroyed();
   }
+});
+
+test('a result partly above the viewport scrolls back into view after the final hit', t => {
+  browser(t);
+  const el = {closest: () => null, getBoundingClientRect: () => ({top: -46, bottom: 310}), scrollIntoView: t.mock.fn()};
+  const hook = {...OnboardingReveal, el};
+  hook.mounted();
+  hook.size.callback([{contentRect: {height: 356}}]);
+  assert.equal(el.scrollIntoView.mock.callCount(), 1);
+  hook.destroyed();
 });

@@ -205,6 +205,7 @@ Hooks.InstaSkill = {
       $(el).addClass("current-skill");
       if (el.getAttribute("role") === "button") el.setAttribute("aria-pressed", "true");
       $("#active-skill-name").text(name);
+      if (el.dataset.openingTip) $("#opening-skill-tip").text(el.dataset.openingTip);
       $("#attack-button").attr("data-skill", id);
       paintSelection();
       focusAttackAfterPick(e);

@@ -1,5 +1,5 @@
 <div id="training-encounter-footer" class="training-encounter-footer">
-  <div class="training-encounter-lineups">
+  <div :if={!@opening_match} class="training-encounter-lineups">
     <section
       :for={{side, heroes} <- [{:radiant, @replay.radiant}, {:dire, @replay.dire}]}
       aria-label={"#{side} lineup"}

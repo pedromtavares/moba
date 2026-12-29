@@ -76,15 +76,13 @@ defmodule Moba.Onboarding do
 
   def track(_, _, _, _), do: :ok
 
-  defp milestones(scope, %{phase: :draft}, %{phase: :playing}) do
+  defp milestones(scope, %{phase: :draft}, %{phase: phase} = run) when phase in [:playing, :engagement] do
     release = String.slice(System.get_env("RENDER_GIT_COMMIT") || "local", 0, 8)
-    [%{event: "team_created", visit_id: scope[:visit_id], release: release}]
+    created = %{event: "team_created", visit_id: scope[:visit_id], release: release}
+    [created | opening_battle(run)]
   end
 
-  defp milestones(_, %{phase: :playing, turn: 1}, %{phase: :engagement, encounters: [%{kind: :farm} = e]} = run) do
-    pick = Enum.at(run[:picks] || [], e.recipient - 1)
-    [%{event: "battle_started", hero: run.heroes[e.recipient].hero.avatar.name, build: pick[:preset_name] || "Custom"}]
-  end
+  defp milestones(_, %{phase: :playing, turn: 1}, %{phase: :engagement} = run), do: opening_battle(run)
 
   defp milestones(_, %{phase: :engagement} = before, %{phase: :playing} = run) do
     if Enum.all?(before.heroes, fn {_, unit} -> unit.hero.level == 1 end) &&
@@ -102,6 +100,13 @@ defmodule Moba.Onboarding do
   end
 
   defp milestones(_, _, _), do: []
+
+  defp opening_battle(%{encounters: [%{kind: kind} = e]} = run) when kind in [:farm, :opening_match] do
+    pick = Enum.at(run[:picks] || [], e.recipient - 1)
+    [%{event: "battle_started", hero: run.heroes[e.recipient].hero.avatar.name, build: pick[:preset_name] || "Custom"}]
+  end
+
+  defp opening_battle(_), do: []
 
   defp record(attrs) do
     attrs = Map.put(attrs, :inserted_at, NaiveDateTime.utc_now())

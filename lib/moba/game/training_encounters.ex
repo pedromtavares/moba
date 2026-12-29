@@ -95,7 +95,7 @@ defmodule Moba.Game.TrainingEncounters do
           %{id: id, match_id: match_id, battle_ids: [_ | _], battles: [_ | _], kind: kind, status: status} = replay} <-
            Snapshot.read(record.state),
          true <- id == record.id,
-         true <- kind in [:farm, :league, :boss] and status in [:pending, :finished],
+         true <- kind in [:farm, :opening_match, :league, :boss] and status in [:pending, :finished],
          true <- is_nil(match_id) or is_integer(match_id),
          true <- length(replay.battle_ids) == length(replay.battles),
          true <- Enum.all?(replay.battle_ids, &is_integer/1),
@@ -138,6 +138,17 @@ defmodule Moba.Game.TrainingEncounters do
     if is_nil(match.training_team_id), do: raise(Ecto.NoResultsError, queryable: Match)
     %{record: TeamRuns.encounter!(scope, match.training_team_id, match.training_encounter_id), index: nil}
   end
+
+  def after_draft(nil), do: "/"
+
+  def after_draft(%{phase: "engagement"} = record) do
+    case TeamRuns.read_state(record) do
+      {:ok, %{encounters: [%{kind: :opening_match, match_id: id} = encounter]}} when is_integer(id) -> path(encounter)
+      _ -> "/training"
+    end
+  end
+
+  def after_draft(_record), do: "/training"
 
   def path(encounter, index \\ nil)
 

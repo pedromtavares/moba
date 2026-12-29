@@ -11,6 +11,7 @@ export default class InvokeCreation {
     this.state = initialSelection(this.data, saved || this.data.initial);
     this.skills = new Map(this.data.skills.map(skill => [skill.id, skill]));
     this.draft = this.el.closest('#team-draft-page');
+    this.openingMatch = this.draft?.dataset.openingMatch === 'true';
     this.draftAction = this.draft?.querySelector('#team-draft-begin');
     this.viewer = this.el.querySelector('#invoke-screen');
     this.closeup = this.viewer.querySelector('#invoke-closeup');
@@ -97,7 +98,7 @@ export default class InvokeCreation {
       }
       if (this.draft.dataset.guest === 'true') {
         this.draftAction.disabled = true;
-        this.draftAction.querySelector('[data-draft-action-label]').textContent = 'Entering training';
+        this.draftAction.querySelector('[data-draft-action-label]').textContent = this.openingMatch ? 'Entering battle…' : 'Entering training';
       }
     };
     this.draftAction?.addEventListener('click', this.advanceDraft);
@@ -277,7 +278,8 @@ export default class InvokeCreation {
     const ready = this.picks.length === 3;
     this.draftAction.type = ready ? 'submit' : 'button';
     this.draftAction.disabled = !ready && (this.drafted.has(avatar.id) || this.state.skills.length !== 3);
-    this.draftAction.querySelector('[data-draft-action-label]').textContent = ready ? 'Begin training' : `Pick ${avatar.name}`;
+    this.draftAction.querySelector('[data-draft-action-label]').textContent = ready
+      ? (this.openingMatch ? 'Fight' : 'Begin training') : `Pick ${avatar.name}`;
   }
 
   focusSelectedHero() {
@@ -454,8 +456,9 @@ export default class InvokeCreation {
     if (!this.draft) return;
     this.el.dataset.ready = String(this.picks.length === 3);
     const roster = this.draft.querySelector('#team-draft-picks');
+    const ready = this.openingMatch ? 'Team ready. Fight.' : 'Team ready. Begin training.';
     this.draft.querySelector('#draft-progress').textContent = this.picks.length === 3
-      ? 'Team ready. Begin training.' : this.picks.length + ' of 3 heroes picked.';
+      ? ready : this.picks.length + ' of 3 heroes picked.';
     const template = roster.querySelector('#team-draft-pick-template');
     roster.querySelectorAll('.team-draft-pick').forEach((slot, index) => {
       const pick = this.picks[index];

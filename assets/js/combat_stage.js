@@ -299,8 +299,10 @@ export default {
     opening.hidden = this.scene.events.length > 0 || !!this.scene.turnDeadline;
     const yourTurn = this.scene.status === 'Your turn';
     opening.dataset.state = yourTurn ? 'ready' : 'waiting';
-    opening.querySelector('[data-stage-ready-title]').textContent = yourTurn ? 'Make your first move' : this.scene.status;
-    opening.querySelector('[data-stage-ready-copy]').textContent = yourTurn ? 'Select a skill below, then attack.' : this.scene.units.some(unit => unit.you) ? 'Your opponent moves first.' : 'The battle will appear here when it starts.';
+    opening.querySelector('[data-stage-ready-title]').textContent = this.scene.openingMatch?.title ||
+      (yourTurn ? 'Make your first move' : this.scene.status);
+    opening.querySelector('[data-stage-ready-copy]').textContent = this.scene.openingMatch?.copy ||
+      (yourTurn ? 'Select a skill below, then attack.' : this.scene.units.some(unit => unit.you) ? 'Your opponent moves first.' : 'The battle will appear here when it starts.');
     const last = this.scene.events[this.scene.events.length - 1];
     this.renderActions(this.scene.events);
     this.el.querySelector('[data-stage-turn]').textContent = this.scene.events.length + (this.scene.finished ? 0 : 1);

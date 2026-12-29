@@ -128,15 +128,15 @@ defmodule MobaWeb.UserRegistrationLiveTest do
         |> recycle()
         |> post(~p"/start", %{team: "true", roster: Jason.encode!(picks)})
 
-      assert redirected_to(conn) == ~p"/training"
       guest = Game.get_player!(get_session(conn, :player_id))
       guest_scope = Game.TeamRuns.scope(guest)
       record = Game.TeamRuns.active(guest_scope, guest.id)
+      [opening] = Game.TeamRuns.encounters(guest_scope, record.id)
+      assert redirected_to(conn) == "/matches/#{opening.match_id}"
 
       {:ok, record} =
         Game.TeamRuns.update(guest_scope, record, fn run ->
-          run = Test.TeamHelper.easy_target(run)
-          run |> Game.TeamTraining.battle(hd(run.targets[1]).id) |> Test.TeamHelper.finish_team(guest_scope)
+          run |> Test.TeamHelper.simple_league() |> Test.TeamHelper.finish_team(guest_scope)
         end)
 
       before = Game.TeamRuns.state(record)

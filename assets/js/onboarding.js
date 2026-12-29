@@ -2,17 +2,17 @@
 // across reloads. Keep repeat LiveView patches off the network as well.
 const sent = new Set();
 
-// The cue has no box until playback has settled. On a short phone the
-// action bar can be below the fold, especially after resuming a battle.
-export const YourTurn = {
+// Playback hides the action bar. Wait for the cue or result to have
+// a box before bringing it into view, especially on short phones.
+export const OnboardingReveal = {
   mounted() {
     this.size = new ResizeObserver(([entry]) => {
       if (!entry.contentRect.height || this.el.closest('[inert]')) return;
       this.size.disconnect();
-      const button = this.el.closest('button');
-      const rect = button.getBoundingClientRect();
+      const target = this.el.closest('.action-submit') || this.el;
+      const rect = target.getBoundingClientRect();
       if (rect.bottom > window.innerHeight || rect.top < 0) {
-        button.scrollIntoView({block: 'nearest', inline: 'nearest'});
+        target.scrollIntoView({block: 'nearest', inline: 'nearest'});
       }
     });
     this.size.observe(this.el);
@@ -93,8 +93,9 @@ export const OnboardingBattle = {
       this.opening = !!data.onboardingTurn;
       this.active = this.opening && data.active === 'true';
       this.turn = Number(data.onboardingTurn);
-      const auto = this.active && data.onboardingAuto === 'true';
-      if (auto && !this.auto) this.send('auto_battle_enabled', this.turn);
+      // Auto-match stays on during the handoff between heroes.
+      const auto = this.opening && data.onboardingAuto === 'true';
+      if (this.active && auto && !this.auto) this.send('auto_battle_enabled', this.turn);
       this.auto = auto;
       this.stage = this.el.querySelector('#combat-stage');
       // On mobile #combat-stage uses display: contents and has no box.

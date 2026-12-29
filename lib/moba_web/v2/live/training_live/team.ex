@@ -270,8 +270,10 @@ defmodule MobaWeb.V2.TrainingLive.Team do
     player = assigns.current_player
     shards = player.user && player.user.shard_count
 
+    first_target = (assigns.encounter_count == 0 && run.turn == 1) || match?(%{kind: :opening_match}, run[:last_result])
+
     opening_target =
-      if assigns.encounter_count == 0 && run.turn == 1 && run.selected == assigns.initial_hero do
+      if first_target && run.selected == assigns.initial_hero do
         Enum.find_value(run.targets[run.selected] || [], &(&1.difficulty == "weak" && &1.id))
       end
 

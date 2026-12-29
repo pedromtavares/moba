@@ -72,13 +72,13 @@ defmodule MobaWeb.GameController do
         if player.user_id do
           redirect(conn, to: "/users/log_in")
         else
-          path = if Game.TeamRuns.active(Game.TeamRuns.scope(player), player.id), do: "/training", else: "/"
+          team = Game.TeamRuns.active(Game.TeamRuns.scope(player), player.id)
 
           conn
           |> delete_session(:cache_key)
           |> delete_session(:onboarding_visit_id)
           |> put_session(:player_id, player.id)
-          |> redirect(to: path)
+          |> redirect(to: Game.TrainingEncounters.after_draft(team))
         end
       else
         _ ->

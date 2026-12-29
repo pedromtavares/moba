@@ -3,6 +3,21 @@ defmodule MobaWeb.Admin.OnboardingControllerTest do
   import Test.TeamHelper
   alias Moba.{Admin.Onboarding, Repo}
 
+  test "the opening match is a single battle with a separate breakdown by hero", %{conn: conn} do
+    admin = create_user() |> Ecto.Changeset.change(is_admin: true) |> Repo.update!()
+    {:ok, guest} = Game.TeamRuns.start_guest_training(Ecto.UUID.generate(), team_picks(%{user: nil}))
+    scope = Game.TeamRuns.scope(guest)
+    team = Game.TeamRuns.active(scope, guest.id)
+    {:ok, _} = Game.TeamRuns.update(scope, team, &finish_team(simple_league(&1), scope))
+
+    doc = log_in_user(conn, admin) |> get(~p"/admin/onboarding") |> html_response(200) |> LazyHTML.from_document()
+    assert LazyHTML.query(doc, "#opening-match-attack td:nth-child(3)") |> LazyHTML.text() == "100.0%"
+    assert LazyHTML.query(doc, "#opening-match-hero_three td:nth-child(3)") |> LazyHTML.text() == "0.0%"
+    assert LazyHTML.query(doc, "#breakdown-opening") |> LazyHTML.text() =~ "Opening 3v3"
+    assert LazyHTML.query(doc, "#funnel-finish b") |> LazyHTML.text() == "1"
+    assert LazyHTML.query(doc, "#funnel-second b") |> LazyHTML.text() == "0"
+  end
+
   test "only admins can view onboarding and guest data is not exposed", %{conn: conn} do
     user = create_user()
     assert redirected_to(get(conn, ~p"/admin/onboarding")) == "/users/log_in"

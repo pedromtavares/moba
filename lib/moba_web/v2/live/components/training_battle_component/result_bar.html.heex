@@ -1,4 +1,6 @@
-<% won? = @battle.winner_player_id == -1
+<% won? =
+  if @opening_match && @engagement_complete, do: @replay.winner == :radiant, else: @battle.winner_player_id == -1
+
 target_battle? = @replay.kind == :farm
 rewards = Map.get(@replay, :reward_totals, %{gold: @replay.reward, xp: @replay.reward})
 
@@ -10,6 +12,7 @@ result =
   end %>
 <section
   id="training-battle-result"
+  phx-hook={if @opening_match && @engagement_complete, do: "OnboardingReveal"}
   class={[
     "league-outcome",
     target_battle? && "is-target-result",
@@ -42,7 +45,7 @@ result =
       <img src={GH.training_portrait_url(@battle.winner.avatar)} alt="" />
     </div>
     <div class="league-outcome-copy">
-      <p :if={!target_battle?} class="league-outcome-eyebrow">
+      <p :if={!target_battle? && !@opening_match} class="league-outcome-eyebrow">
         <%= cond do %>
           <% @earned_league && @replay.kind == :boss -> %>
             Roshan defeated
@@ -93,7 +96,10 @@ result =
           {if length(@first_progress) == 1, do: hd(@first_progress).avatar.name, else: "Each hero"} earned a skill point.
         </p>
       </section>
-      <p :if={!target_battle?} class={if won?, do: "league-stage-cleared", else: "league-outcome-description"}>
+      <p
+        :if={!target_battle? && !@opening_match}
+        class={if won?, do: "league-stage-cleared", else: "league-outcome-description"}
+      >
         <%= if won? && !@earned_league do %>
           Battle {@index} cleared · {roster_name(@battle.defender)} defeated
         <% else %>
@@ -114,7 +120,7 @@ result =
     </.link>
   </div>
   <ol
-    :if={!target_battle?}
+    :if={!target_battle? && !@opening_match}
     class="league-challenge-steps team-opponent-steps"
     aria-label="Opposing team"
   >

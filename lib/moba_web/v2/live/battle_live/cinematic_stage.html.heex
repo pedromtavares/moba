@@ -295,10 +295,15 @@
       data-state={if @combat_scene.status == "Your turn", do: "ready", else: "waiting"}
     >
       <h3 data-stage-ready-title>
-        {if @combat_scene.status == "Your turn", do: "Make your first move", else: @combat_scene.status}
+        {cond do
+          @combat_scene[:openingMatch] -> @combat_scene.openingMatch.title
+          @combat_scene.status == "Your turn" -> "Make your first move"
+          true -> @combat_scene.status
+        end}
       </h3>
       <p data-stage-ready-copy>
         {cond do
+          @combat_scene[:openingMatch] -> @combat_scene.openingMatch.copy
           @combat_scene.status == "Your turn" -> "Select a skill below, then attack."
           Enum.any?(@combat_scene.units, & &1.you) -> "Your opponent moves first."
           true -> "The battle will appear here when it starts."
@@ -331,7 +336,8 @@
       </button>
     </div>
     <div class="stage-result" data-stage-result hidden={!@combat_scene.finished}>
-      <span class="stage-result-eyebrow">Battle complete</span><strong data-stage-result-title>{@combat_scene.status}</strong>
+      <span :if={!@combat_scene[:openingMatch]} class="stage-result-eyebrow">Battle complete</span>
+      <strong data-stage-result-title>{@combat_scene.status}</strong>
     </div>
   </div>
   <div :if={@battle.type in ["pve", "league"]} class="turn-reader">

@@ -240,7 +240,8 @@ Team 3v3 is the default, including for guests. Registered players can switch to 
 
 ### 3.1 Drafting and loadouts
 
-- **Play free** opens the guest draft at `/start` in the landing page. Picks and skill previews run locally. **Begin training** submits the full roster once, creates the guest and team, then opens the training LiveView.
+- **Play free** opens the guest draft at `/start` in the landing page. Picks and skill previews run locally. **Fight** submits the full roster once, creates the guest and team, and opens a playable 3v3 match directly.
+- An Initiate's first team faces three different level-1 opponents from outside the roster. Each opponent has three skills, an ultimate and an empty inventory. The opener uses league elimination rules without the beginner health and energy boost. Heroes enter in draft order. After a knockout the survivor stays in with their remaining health and energy, and the next duel starts automatically.
 - Returning players draft on `/new`. Registered players can choose solo at `/new/solo`. The roster suggests Juggernaut, Lina, then Tusk when those avatars are available. A registered team name defaults to the username and is inherited by its heroes. Guest heroes use avatar names.
 - Each hero gets at least 1,200 starting gold. Novice and higher accounts start with 2,000 per hero.
 - The default combat order puts a castable ultimate first, followed by the chosen active skills. Passive skills trigger through combat rules. Players can edit combat orders separately from the display order.
@@ -265,7 +266,7 @@ On the first team a player starts training, each set of three targets and each l
 
 Team rewards are triple the solo amount for each resource. **Shared** splits a normal battle reward across all three heroes. **Focus** gives it to the hero who fought. League and Roshan rewards always split across the roster. Each team hero caps at level 30 and 30,000 earned gold. Excess XP and gold are redirected independently to other heroes with room. A level-30 hero can still fight league challenges, but can no longer start a normal target battle in either reward mode.
 
-On an Initiate’s first team, the first target victory guarantees at least one level-up. A shared Easy win pays 600 XP and 500 gold per hero, including a one-time 100 XP bonus. Medium and Focus wins already reach the level threshold and keep their normal rewards. A loss preserves the bonus. Replaying or restarting after a win cannot award it again.
+The opening 3v3 costs one training turn. A win pays 600 XP and 500 gold per hero, including a one-time 100 XP bonus. Every hero reaches level 2, including reserves. League rank and challenge attempts stay unchanged. The entire roster recovers. A loss refunds the turn and preserves the bonus for the first target win. Medium and Focus wins already reach the level threshold and keep their normal rewards. Replays and restarts cannot repeat the opening match or award a used bonus.
 
 ### 3.3 League challenges
 
@@ -698,7 +699,7 @@ Season 1v1 matchmakes against another account’s trained lineup and works while
 - Roster tabs switch heroes instantly with preloaded targets. Use **1–3** to switch heroes, **Q/W/E/R** to level skills, **F** to open or close the Shop, and **Left/Right** and **Space** to select and start a target battle.
 - In battle, **Space** attacks or continues from the result. **T** and **G** toggle automation where available.
 - Guest onboarding uses contextual arrows rather than tutorial screens. The first battles guide the player through all three hero tabs, and the finish flow points the player back to Base and registration.
-- After the opponent acts in the first Initiate battle, **Your turn** highlights the next available manual attack when playback ends. The first victory shows each rewarded hero’s XP and level change. **Upgrade skills** returns to training and focuses an available upgrade.
+- **Your turn** highlights the next available manual attack when playback ends. The opening match explains the selected move and suggests a usable healing attack after a hit when the hero has one. The first victory shows each rewarded hero’s XP and level change. The upgrade button returns to training and focuses an available upgrade.
 
 ### Onboarding analytics
 
@@ -706,7 +707,7 @@ Admins can open **Onboarding** at `/admin/onboarding`. Today starts at midnight 
 
 Each guest’s first started team counts once, including guests who later register. Draft visits use a separate random session identifier. A direct visit to `/start` can skip the landing page. Browser events are first-party observations, deduplicated across reconnects. A missing view or click can indicate a blocked or lost request.
 
-Saved turns establish the first and second battle outcomes. The report separates a visible next attack, a click, and a saved third turn. Older level-ups are inferred from saved victory rewards. Release, skill spends and browser observations start with the tracking release. No player names, email addresses or guest login keys are stored in the event table.
+The opening 3v3 counts as one battle. Saving the draft starts the match. The report tracks each hero's first saved action, whether the match reached duel 5 with one hero left on each side, and the final outcome. Battle 2 starts when the team enters a separate training fight. The report compares opening formats and separates a visible next attack, a click, and a saved third turn in the opening duel. Older level-ups are inferred from saved victory rewards. Release, skill spends and browser observations start with the tracking release. No player names, email addresses or guest login keys are stored in the event table.
 
 ### Collection and Arena presentation
 

@@ -1,7 +1,7 @@
 defmodule MobaWeb.V2.DraftLive do
   use MobaWeb, :v2_live_view
   on_mount MobaWeb.V2.Hooks.TeamAccess
-  alias Moba.Game.{TeamRuns, TeamTraining}
+  alias Moba.Game.{TeamRuns, TeamTraining, TrainingEncounters}
   alias MobaWeb.V2.CreateLive
 
   def mount(params, session, socket) do
@@ -20,6 +20,7 @@ defmodule MobaWeb.V2.DraftLive do
        team_form: to_form(%{"name" => record.name || default_name}, as: :team),
        team_name_error: nil,
        draft_mode: true,
+       opening_match: run.pve_tier == 0 && TeamRuns.first_team?(player.id),
        start_page: false,
        cache_key: "team-draft-#{record.id}"
      )}
@@ -40,16 +41,16 @@ defmodule MobaWeb.V2.DraftLive do
       end
 
     case result do
-      {:ok, _record} ->
-        {:noreply, push_navigate(socket, to: ~p"/training")}
+      {:ok, record} ->
+        {:noreply, push_navigate(socket, to: TrainingEncounters.after_draft(record))}
 
       {:error, {:invalid, {:team_name, message}}} ->
         {:noreply, assign(socket, team_form: to_form(%{"name" => name}, as: :team), team_name_error: message)}
 
       {:error, :stale} ->
-        case TeamRuns.get!(scope, draft.id).phase do
-          "draft" -> {:noreply, put_flash(socket, :error, "Reload this page to start training.")}
-          _ -> {:noreply, push_navigate(socket, to: ~p"/training")}
+        case TeamRuns.get!(scope, draft.id) do
+          %{phase: "draft"} -> {:noreply, put_flash(socket, :error, "Reload this page to start training.")}
+          record -> {:noreply, push_navigate(socket, to: TrainingEncounters.after_draft(record))}
         end
 
       _ ->
