@@ -115,9 +115,10 @@ defmodule Moba.Game.TeamRuns do
     player
   end
 
-  def start_guest_training(key, picks) do
+  def start_guest_training(key, picks, visit_id \\ nil) do
     guest_start(key, fn player, scope ->
       unless latest(scope, player.id) do
+        scope = Map.put(scope, :visit_id, visit_id)
         {:ok, record} = draft(scope, player)
         __MODULE__.update(scope, record, &TeamTraining.prepare_run(scope, &1, picks, nil))
       end
@@ -335,9 +336,13 @@ defmodule Moba.Game.TeamRuns do
 
       current = settle(current, run)
 
-      current
-      |> Ecto.Changeset.change(Map.put(attributes(run), :lock_version, current.lock_version + 1))
-      |> Repo.update!()
+      record =
+        current
+        |> Ecto.Changeset.change(Map.put(attributes(run), :lock_version, current.lock_version + 1))
+        |> Repo.update!()
+
+      Moba.Onboarding.track(scope, record, saved_run, run)
+      record
     end)
   end
 

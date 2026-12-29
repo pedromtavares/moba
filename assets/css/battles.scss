@@ -1,12 +1,3 @@
-@keyframes shadows {
-  0% {
-    box-shadow: 0 0 5px 0 rgba(255, 255, 255, 1);
-  }
-  100% {
-    box-shadow: 0 0 15px 0 rgba(255, 255, 255, 1);
-  }
-}
-
 #hero-battle{
   margin-bottom: 140px;
   min-height: 700px;
@@ -388,16 +379,12 @@
     height: 50px;
   }
 
-  .current-skill{
-    animation: 1s shadows infinite;
+  .current-skill, .current-item {
+    box-shadow: 0 0 10px #fff;
   }
 
   .last-skill{
     opacity: 1 !important;
-  }
-
-  .current-item{
-    animation: 1s shadows infinite;
   }
 
   .last-item{

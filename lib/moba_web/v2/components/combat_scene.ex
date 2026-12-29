@@ -3,10 +3,17 @@ defmodule MobaWeb.V2.Components.CombatScene do
 
   alias MobaWeb.V2.Components.GameHelpers, as: GH
   alias MobaWeb.V2.Components.TooltipComponents, as: TT
+  alias Moba.Engine.Schema.Battler
   alias Moba.Game.Items
   @generic_effects ~w(stunned silenced disarmed invulnerable physically_invulnerable charging evade)
   @training_statuses ~w(stunned silenced disarmed evaded miss charging invulnerable physically_invulnerable
                         inneffectable immortal executed null_armor undisarmable)a
+
+  # Only the starting resources and base stats belong on screen before the
+  # first hit. The rest of a saved battler already includes the cast's effects.
+  def opening_turn(first) do
+    %{attacker: opening_battler(first.attacker), defender: opening_battler(first.defender)}
+  end
 
   def build(battle, initial, next_turn, player) do
     initial = initial || next_turn
@@ -123,10 +130,6 @@ defmodule MobaWeb.V2.Components.CombatScene do
     actor = side_for(battle, turn.attacker)
     target = if actor == "left", do: "right", else: "left"
     before = states(battle, previous, resources)
-
-    before =
-      if turn.number == 1, do: Map.new(before, fn {side, unit} -> {side, %{unit | activeEffects: []}} end), else: before
-
     after_turn = states(battle, turn, resources)
     loss = max(before[target].hp - after_turn[target].hp, 0)
 
@@ -165,6 +168,8 @@ defmodule MobaWeb.V2.Components.CombatScene do
       tooltip: tooltip(action, Enum.map_join(descriptions, "\n", &elem(&1, 1))),
       kind: if(skill.code == "basic_attack", do: "physical", else: "spell"),
       flag: flag,
+      cues: skill_cues(turn, actor, target, skill.code, resources),
+      itemCues: item_cues(turn, actor, target),
       effects: effects(descriptions, skill.code, resources),
       before: before,
       after: after_turn,
@@ -180,11 +185,48 @@ defmodule MobaWeb.V2.Components.CombatScene do
     if battle.type in ["pve", "league"] do
       Map.merge(event, %{
         details: Enum.map(descriptions, fn {_, text} -> String.replace(text, ~r/\[\/?\w+\]/, "") end),
-        cues: training_cues(turn, actor, target, skill.code, resources),
         signals: training_signals(turn, previous, actor, target)
       })
     else
       event
+    end
+  end
+
+  # A forged slot may contain two activations, or just one and a passive.
+  # The engine records passive hits on their recipient, sometimes under
+  # several keys. Only a resolved proc (never ownership) plays an effect.
+  defp item_cues(turn, actor, target) do
+    active =
+      case turn.item do
+        nil -> []
+        %{forged_epic: _} = slot -> Enum.filter(Items.slot_items(slot), & &1.active)
+        item -> [item]
+      end
+
+    casts = Enum.map(active, &%{code: &1.code, side: actor, phase: :active})
+
+    procs =
+      for battler <- [turn.attacker, turn.defender],
+          %{"resource" => code, "key" => key} = effect <- battler.effects,
+          !effect["paused"] && !effect["resumed"],
+          side = item_owner(code, to_string(key), actor, target) do
+        %{code: code, side: side, phase: :passive}
+      end
+
+    Enum.uniq_by(casts ++ procs, &{&1.side, &1.code})
+  end
+
+  defp item_owner(code, key, actor, target) do
+    case {code, key} do
+      {"vanguard", "damage"} -> target
+      {ward, "inneffectable"} when ward in ~w(linkens_sphere bkb) -> target
+      {debuff, "hp_regen"} when debuff in ~w(bloodstone silver_edge) -> target
+      {"ring_of_tarrasque", "hp_regen"} -> actor
+      {regen, "mp_regen"} when regen in ~w(sages_mask soul_booster) -> actor
+      {strike, "damage"} when strike in ~w(shadow_blade silver_edge maelstrom diffusal_blade) -> actor
+      {pierce, "turn_armor"} when pierce in ~w(assault_cuirass daedalus) -> actor
+      {"scythe_of_vyse", "turn_power"} -> actor
+      _ -> nil
     end
   end
 
@@ -209,12 +251,12 @@ defmodule MobaWeb.V2.Components.CombatScene do
 
   # The text log groups both heroes together and omits some effect keys.
   # Retain the source of passive and delayed animations before that grouping.
-  defp training_cues(turn, actor, target, primary, resources) do
+  defp skill_cues(turn, actor, target, primary, resources) do
     cues =
       for {side, battler} <- [{actor, turn.attacker}, {target, turn.defender}],
           %{"resource" => code, "key" => key} = effect <- battler.effects,
           !effect["paused"] && !effect["resumed"],
-          {source, phase} <- [training_cue(code, to_string(key), side, actor, target, primary)],
+          {source, phase} <- [skill_cue(code, to_string(key), side, actor, target, primary)],
           # An item such as Dagon can also change damage type during a copied spell.
           phase != :repeat || is_struct(resources[code], Moba.Game.Schema.Skill),
           uniq: true do
@@ -225,7 +267,7 @@ defmodule MobaWeb.V2.Components.CombatScene do
     Enum.reject(cues, &(&1.phase == :pulse && %{&1 | phase: :trigger} in cues))
   end
 
-  defp training_cue(code, key, side, actor, target, primary) do
+  defp skill_cue(code, key, side, actor, target, primary) do
     case {code, key} do
       {"battle_trance", "immortal"} ->
         {side, :trigger}
@@ -265,6 +307,14 @@ defmodule MobaWeb.V2.Components.CombatScene do
 
       {"rupture", "damage"} when side == actor ->
         {target, :trigger}
+
+      # Shadow Word can heal at full HP or land alongside an unrelated heal.
+      # Use the actual roll, independent of the net HP change on this turn.
+      {"shadow_word", "buffs"} ->
+        {actor, :heal}
+
+      {"shadow_word", "hp_regen"} ->
+        {actor, :restore}
 
       {trap, "damage"} when trap in ~w(dream_coil remote_mines psionic_trap) ->
         {actor, :release}
@@ -321,6 +371,25 @@ defmodule MobaWeb.V2.Components.CombatScene do
     name = name |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
     description = description |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
     "<h3>#{name}</h3>#{TT.formatted_effect_tooltip(description)}"
+  end
+
+  defp opening_battler(battler) do
+    %Battler{
+      hero_id: battler.hero_id,
+      player_id: battler.player_id,
+      level: battler.level,
+      current_hp: battler.starting_hp || battler.total_hp,
+      current_mp: battler.starting_mp || battler.total_mp,
+      total_hp: battler.total_hp,
+      total_mp: battler.total_mp,
+      speed: battler.speed,
+      atk: battler.base_atk,
+      base_atk: battler.base_atk,
+      armor: battler.base_armor,
+      base_armor: battler.base_armor,
+      power: battler.base_power,
+      base_power: battler.base_power
+    }
   end
 
   defp states(battle, turn, resources) do

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Onboarding · Browser MOBA Admin</title>
+    <link rel="icon" href={~p"/images/favicon.png"} />
+    <link rel="stylesheet" href={~p"/css/app.css"} />
+  </head>
+  <body class="onboarding-admin">
+    <main id="onboarding-report">
+      <header class="ob-header" style="--ob-sky: url('/images/faultline/ascent.webp')">
+        <a href={~p"/admin"} class="ob-back"><.icon name="game-back" /> Browser MOBA <span>Admin</span></a>
+        <h1>Onboarding</h1>
+        <p>First guest teams · First 24 hours</p>
+      </header>
+      <div class="ob-controls">
+        <nav aria-label="Team creation period">
+          <a
+            :for={{key, label} <- [{"today", "Today"}, {"7", "7 days"}, {"30", "30 days"}]}
+            href={report_path(key, @report.mature_only)}
+            aria-current={if key == @report.period, do: "page"}
+            id={"period-#{key}"}
+          >
+            {label}
+          </a>
+        </nav>
+        <a
+          :if={@report.period != "today"}
+          class="ob-check"
+          id="window-toggle"
+          href={report_path(@report.period, !@report.mature_only)}
+          data-selected={to_string(@report.mature_only)}
+        >
+          <span aria-hidden="true">{if @report.mature_only, do: "✓"}</span>
+          {if @report.mature_only, do: "Full 24h only · Show all", else: "Full 24h only"}
+        </a>
+        <p>
+          {Calendar.strftime(@report.since, "%b %-d, %H:%M")} – {Calendar.strftime(@report.now, "%b %-d, %H:%M UTC")}
+        </p>
+      </div>
+
+      <div class="ob-stats">
+        <section id="onboarding-teams">
+          <h2>Teams created</h2>
+          <strong>{@report.total}</strong>
+          <p>{@report.open} still within 24h</p>
+        </section>
+        <section
+          :for={step <- @report.funnel ++ @report.progress}
+          :if={step.key in ["finish", "level_up"]}
+          id={"onboarding-#{step.key}"}
+        >
+          <h2>{step.label}</h2>
+          <strong>{rate(step.count, @report.total)}</strong>
+          <p>{step.count} of {@report.total} teams</p>
+        </section>
+        <section id="onboarding-stalled">
+          <h2>Stopped after reply</h2>
+          <strong>{rate(@report.stopped, @report.unfinished)}</strong>
+          <p>{@report.stopped} of {@report.unfinished} unfinished after 24h</p>
+        </section>
+      </div>
+      <p :if={@report.open > 0} class="ob-note" id="onboarding-pending">
+        {@report.open} {if @report.open == 1, do: "team has", else: "teams have"} less than 24h of history. Drop-off counts exclude these teams.
+      </p>
+      <p :if={@report.total == 0} class="ob-note" id="onboarding-empty">No eligible first teams in this period.</p>
+      <div class="ob-grid">
+        <section class="ob-panel">
+          <h2>Battle funnel</h2>
+          <p>
+            Share of all first teams. Median times run from creation to battle, from each start to first action or finish and between battles.
+          </p>
+          <ol id="battle-funnel">
+            <li :for={step <- @report.funnel} id={"funnel-#{step.key}"}>
+              <div>
+                <span>{step.label}</span>
+                <b>{step.count}</b>
+                <strong>{rate(step.count, @report.total)}</strong>
+                <small title="Median time">{duration(step.seconds)}</small>
+              </div>
+              <div class="ob-track" aria-hidden="true">
+                <i style={"width: #{rate(step.count, max(1, @report.total))}"} />
+              </div>
+            </li>
+          </ol>
+        </section>
+        <section class="ob-panel">
+          <h2>Progression</h2>
+          <p>
+            Wins per finish, levels and registrations per team. The first win can follow a loss. Upgrade clicks use visible victories and skill spends use level-ups.
+          </p>
+          <.metrics id="progress" heading="Milestone" steps={@report.progress} />
+          <p class="ob-footnote">
+            {@report.inferred} level-ups reconstructed from earlier battle rewards. New level-ups and skill spends come from saved changes.
+          </p>
+        </section>
+
+        <section class="ob-panel ob-feature">
+          <h2>After the opponent’s reply</h2>
+          <p>
+            First battles that continued past a player turn and an enemy response. Automatic play can save turn three without a click.
+          </p>
+          <.metrics :if={@report.tracked > 0} id="second-attack" heading="Step" steps={@report.reply} />
+          <p :if={@report.tracked == 0} class="ob-placeholder">Waiting for new teams with turn tracking.</p>
+          <p class="ob-footnote">
+            Visibility requires the attack control on screen after playback. Click rate uses those views. Saved turns use all ongoing exchanges.
+          </p>
+        </section>
+        <section class="ob-panel">
+          <h2>Where players stopped</h2>
+          <p>Furthest observed step for teams without a second battle after a full 24 hours.</p>
+          <ul id="onboarding-stops">
+            <li :for={{label, count} <- @report.stops}><span>{label}</span><b>{count}</b></li>
+          </ul>
+          <p :if={@report.stops == []} class="ob-placeholder">No drop-offs with a complete window.</p>
+        </section>
+        <section class="ob-panel">
+          <h2>In the browser</h2>
+          <p>
+            Tracking available for {@report.tracked} of {@report.total} teams. Battle signals use starts, result and return signals use finishes.
+          </p>
+          <.metrics :if={@report.tracked > 0} id="browser-steps" heading="Observation" steps={@report.observations} />
+          <p :if={@report.tracked == 0} class="ob-placeholder">Browser observations begin with the tracking release.</p>
+          <p class="ob-footnote">
+            Disconnects include reloads. A hidden tab, lost connection or blocked request can leave gaps in browser data.
+          </p>
+        </section>
+        <section class="ob-panel">
+          <h2>Landing and draft</h2>
+          <p>
+            {@report.visits} anonymous visits, counted independently of teams. Direct draft visits can skip the landing page.
+          </p>
+          <.metrics :if={@report.visits > 0} id="draft-steps" heading="Step" steps={@report.draft} />
+          <p :if={@report.visits == 0} class="ob-placeholder">No recorded visits in this period.</p>
+          <p class="ob-footnote">
+            Picks use the preceding draft step. Team saves use all draft opens. Each visit has its own 24h window.
+          </p>
+        </section>
+      </div>
+      <section class="ob-panel ob-breakdowns">
+        <h2>Compare teams</h2>
+        <p>
+          Rates use teams in each row. Controls, hero and build include battle starters only. Mobile means a viewport up to 767px wide.
+        </p>
+        <details :for={{key, title, groups} <- @report.breakdowns} id={"breakdown-#{key}"} open={key == :release}>
+          <summary>{title} <span>{length(groups)}</span></summary>
+          <div :if={groups != []} class="ob-scroll" tabindex="0" role="region" aria-label={title}>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{title}</th>
+                  <th scope="col">Teams</th>
+                  <th scope="col">Finished</th>
+                  <th scope="col">Won</th>
+                  <th scope="col">Level 2+</th>
+                  <th scope="col">Battle 2</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr :for={group <- groups}>
+                  <th scope="row">{group.name}</th>
+                  <td>{group.total}</td>
+                  <td :for={count <- [group.finished, group.won, group.level, group.second]}>
+                    {rate(count, group.total)} <span>({count})</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+      <footer>
+        Each guest’s first started team counts once, even after registration. Bots, drafts and restarts are excluded.
+        Times are medians among teams reaching both steps. A dash means the metric doesn’t apply or lacks observations.
+      </footer>
+    </main>
+  </body>
+</html>

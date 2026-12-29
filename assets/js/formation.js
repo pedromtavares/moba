@@ -31,14 +31,14 @@ function renderLineups(stage, {units, lineups, encounter, context, finished}, re
 }
 
 // Keep the Phoenix controls and static illustrations usable while the
-// optional canvas bundle loads. Only training mounts this scene.
+// optional renderer loads. Other battles keep their existing portrait art.
 export function mountFormation(el) {
   if (!el) return;
   const mode = el.dataset.mode;
   const camp = el.id === 'training-party' && el.closest('#team-training-page');
   const stage = camp || el.closest('#combat-stage, #invoke-modern');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const audio = stage && new TrainingAudio(stage.querySelector('[data-training-sound]'));
+  const audio = mode !== 'duel' && stage ? new TrainingAudio(stage.querySelector('[data-training-sound]')) : null;
   let world, state, pending, starting, disposed, visible, log;
   const page = mode === 'battle' && stage?.closest('#battle-page');
   const inputs = new AbortController();
@@ -160,15 +160,11 @@ export function mountFormation(el) {
         if (victory && state && !state.victory) audio.cue('victory');
       }
       state = {mode, units, selected, victory, tier};
-      if (scene) {
+      if (scene && page) {
         renderLineups(stage, scene, replaying);
         state.duelId = scene.id;
         state.carried = scene.encounter?.scars || [];
         state.marks = replaying ? state.carried : scars(scene.events, Infinity, state.carried);
-        if (!scene.events.length && !scene.finished && stage.dataset.playbackSpeed !== 'instant') {
-          state.entering = scene.encounter?.entering;
-          state.arrivalDuration = stage.dataset.playbackSpeed === 'fast' ? 320 : 640;
-        }
       }
       world?.stop();
       refresh();
@@ -197,14 +193,14 @@ export function mountFormation(el) {
       if (disposed || !tempo) return;
       const move = sequence(event, state.units);
       if (motion.matches) {
-        audio.turn(move, 1, move.contact);
+        audio?.turn(move, 1, move.contact);
         return;
       }
       state.marks = scars(log?.scene.events, event.number, state.carried);
       const turn = {move, tempo, start: performance.now()};
       if (world && visible) world.play(turn);
       else pending = turn;
-      audio.turn(move, tempo);
+      audio?.turn(move, tempo);
       return move;
     },
     stop,

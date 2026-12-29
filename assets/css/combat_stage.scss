@@ -34,13 +34,6 @@
   .battle-competitive-result { min-height: 100px; }
 }
 
-.game-page #battle-page:has(.combat-stage[data-playback-speed=fast]) { --battle-motion: .5; }
-.game-page #battle-page:has(.combat-stage[data-playback-speed=instant]) {
-  :is(.combat-stage, #battle-bar) {
-    &, &::before, &::after, *, *::before, *::after { animation: none !important; transition: none !important; }
-  }
-}
-
 .game-page .combat-stage {
   --stage-gold: #dfbd80; --stage-rose: #e4969e; --stage-blue: #8ac1db;
   position: relative; overflow: hidden; border: 1px solid #c9ab6a55; border-radius: 14px; background: #09111e; box-shadow: 0 14px 55px #0005, inset 0 1px #fff0ce18; isolation: isolate;
@@ -49,7 +42,7 @@
   .stage-context { color: #d7bd8e; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
   .stage-turn { margin-left: 16px; padding-left: 16px; border-left: 1px solid #d7bd8e33; color: #8e9eb0; letter-spacing: .05em; }
   .stage-tools { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .stage-tool { padding: 5px 9px; border: 1px solid #bda87d2e; border-radius: 4px; background: #0a111a5c; color: #a5b1bf; font-size: 11px; transition: color .18s, border-color .18s; }
+  .stage-tool { padding: 5px 9px; border: 1px solid #bda87d2e; border-radius: 4px; background: #0a111a5c; color: #a5b1bf; font-size: 11px; }
   .stage-tool:hover:not(:disabled) { color: #ead4a8; border-color: #e0c18877; }
   .stage-tool:disabled { opacity: .45; }
   .stage-speed { display: flex; align-items: center; gap: 8px; }
@@ -59,7 +52,7 @@
     display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 29px; padding: 3px 8px;
     border: 1px solid transparent; border-radius: 4px; background: transparent; color: #afbbc9;
     font: 800 12px/1.1 'Nunito', sans-serif; white-space: nowrap; cursor: pointer;
-    transition: background .18s, color .18s, border-color .18s;
+
   }
   .stage-speed-options button:hover { background: #d9b87a14; color: #f2dbaf; }
   .stage-speed-options button[aria-pressed=true] { border-color: #e0ba7866; background: linear-gradient(145deg, #584633, #22232a); color: #ffe2a9; box-shadow: inset 0 -1px #e3bd7588; }
@@ -67,9 +60,9 @@
   .stage-speed-icon .ui-icon + .ui-icon { margin-inline-start: -5px; }
   button:focus-visible { outline: 2px solid #e5c483; outline-offset: 3px; }
   .stage-world { display: grid; grid-template-columns: 1fr 1fr; position: relative; min-height: clamp(360px, 45vh, 520px); background-color: #0a111f; background-position: center; background-size: cover; }
-  .stage-fighter { position: relative; min-width: 0; overflow: hidden; transition: filter calc(1.1s * var(--battle-motion, 1)), opacity calc(1.1s * var(--battle-motion, 1)); --unit-color: var(--stage-rose); }
+  .stage-fighter { position: relative; min-width: 0; overflow: hidden; --unit-color: var(--stage-rose); }
   .stage-right { --unit-color: var(--stage-blue); }
-  .stage-art { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; transform: scale(1.02); opacity: .94; transition: filter calc(1s * var(--battle-motion, 1)); }
+  .stage-art { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; transform: scale(1.02); opacity: .94; }
   .stage-left .stage-art { mask-image: linear-gradient(90deg, #000 55%, #0008 85%, transparent); }
   .stage-right .stage-art { mask-image: linear-gradient(270deg, #000 55%, #0008 85%, transparent); }
   .stage-art-shade { position: absolute; inset: 0; background: linear-gradient(0deg, #07101efc, #07101e9c 22%, transparent 65%, #07101e9c), linear-gradient(90deg, #09132233, transparent, #09132244); }
@@ -86,11 +79,10 @@
   .stage-health-heading strong { color: #fff0dc; font-size: 23px; line-height: 1; font-variant-numeric: tabular-nums; font-weight: 900; text-shadow: 0 2px 6px #000; }
   .stage-health-heading small { color: #9ba6b7; font-size: 12px; font-weight: 600; }
   .stage-gauge { position: relative; overflow: hidden; height: 16px; border: 1px solid #eac59e38; border-radius: 3px; background: #050b13; box-shadow: 0 2px 15px #0005; }
-  .stage-gauge > span { position: absolute; inset: 0 auto 0 0; transition: width calc(.84s * var(--battle-motion, 1)) cubic-bezier(.2,.7,.2,1); }
+  .stage-gauge > span { position: absolute; inset: 0 auto 0 0; }
   .stage-health-percentage { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; color: #fff4e5; font: 900 13px/1 'Nunito', sans-serif; text-shadow: 0 1px 3px #000, 0 0 5px #000; pointer-events: none; }
   .stage-health-fill { background: linear-gradient(90deg, #a83f5a, #dc8791); box-shadow: 0 0 20px #e07d8855; }
   .stage-right .stage-health-fill { background: linear-gradient(90deg, #427d9f, #9cd4e1); }
-  .stage-gauge .stage-health-trail { background: #ebce91; transition: width calc(1.3s * var(--battle-motion, 1)) calc(.24s * var(--battle-motion, 1)); }
   .stage-energy-row { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
   .stage-energy-row > span { color: #8da6bd; font-size: 10px; }
   .stage-energy { flex: 1; height: 5px; border: 0; }
@@ -124,19 +116,21 @@
   .stage-footer p { margin: 0; color: #b5c1cf; font-size: 12px; line-height: 1.5; }
   &[data-next=left] .stage-left .stage-allegiance, &[data-next=right] .stage-right .stage-allegiance { color: #f5d38b; }
   &[data-next=left] .stage-left .stage-health, &[data-next=right] .stage-right .stage-health { border-color: #ebcc8077; }
-  .stage-vfx { position: absolute; z-index: 5; inset: 0; pointer-events: none; overflow: hidden; }
-  .stage-projectile { position: absolute; top: 44%; width: 54px; height: 54px; border-radius: 50%; border: 1px solid #ffe1aa; box-shadow: 0 0 18px #eab769, 0 0 45px #e2ab554d; object-fit: cover; }
-  .stage-projectile.spell { box-shadow: 0 0 22px #7cc6f6, 0 0 55px #5c9cdd88; }
-  .stage-impact { position: absolute; top: 32%; width: 100px; height: 100px; border-radius: 50%; background: radial-gradient(circle, #fff4d5, #eab76955 25%, transparent 65%); }
-  .stage-impact.left { left: calc(24% - 50px); }
-  .stage-impact.right { left: calc(76% - 50px); }
-  .stage-float { position: absolute; top: 33%; color: #ffd2bb; font-size: clamp(30px, 4vw, 58px); font-weight: 900; line-height: 1; text-shadow: 0 3px 0 #331015, 0 0 28px #dc5b3477; }
-  .stage-float.left { left: 24%; }
-  .stage-float.right { left: 76%; }
-  .stage-float.heal { color: #a0f0c8; text-shadow: 0 2px 0 #0d3326, 0 0 24px #49c48d55; }
-  .stage-float.status { top: 24%; color: #f1d08c; font-size: 18px; letter-spacing: .08em; }
+  // Duels keep their meters inside the portrait. Frame the cast above them
+  // and composite its lighting behind the headings, conditions and stats.
+  .stage-vfx { position: absolute; z-index: 0; inset: 0; pointer-events: none; overflow: hidden; }
+  .stage-vfx .combat-models {
+    display: block; width: 100%;
+    mask-image: linear-gradient(#000 79%, transparent);
+  }
+  // Filtering the entire fallen fighter creates a stacking context that
+  // traps its vitals behind the finishing blow.
+  &[data-presenting=true] .stage-world:has(.stage-vfx) .stage-fighter[data-dead=true] {
+    filter: none;
+    .stage-art { filter: grayscale(1) brightness(.6); }
+  }
   .stage-result { position: absolute; z-index: 4; top: 34%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 85%; padding: 20px 36px; border: 1px solid #e2bd7366; border-radius: 7px; background: linear-gradient(120deg, #111c2bf2, #1a1823f2); box-shadow: 0 15px 70px #000a, 0 0 45px #d6ae6c15; text-align: center; }
-  .stage-log-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; margin-top: 14px; padding: 7px 13px; border: 1px solid #d8b77d66; border-radius: 5px; background: #e0ba680c; color: #e7c994; font: 800 12px/1.2 'Nunito', sans-serif; transition: background .18s, border-color .18s; }
+  .stage-log-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; margin-top: 14px; padding: 7px 13px; border: 1px solid #d8b77d66; border-radius: 5px; background: #e0ba680c; color: #e7c994; font: 800 12px/1.2 'Nunito', sans-serif; }
   .stage-log-toggle:hover, .stage-log-toggle[aria-expanded=true] { border-color: #efd194bb; background: #e0ba6826; color: #ffe6b8; }
   [data-stage-log-count] { padding: 2px 5px; border-radius: 3px; background: #bba2751a; font-size: 10px; font-variant-numeric: tabular-nums; }
   .stage-result-eyebrow { display: block; margin-bottom: 4px; color: #d9b879; font-size: 10px; font-weight: 900; letter-spacing: .25em; text-transform: uppercase; }
@@ -151,6 +145,12 @@
 @media (max-width: 767px) {
   .game-page .combat-stage {
     .stage-world { min-height: 420px; }
+    // Both titles span the portraits on phones. Keep the whole strike
+    // below them, with the same space for the cast as on a wider stage.
+    .stage-world:has(.stage-vfx) { min-height: 492px; }
+    .stage-world:has(.stage-vfx) .stage-fighter-heading h2 { font-size: clamp(16px, 4.75vw, 22px); }
+    .stage-vfx { top: 72px; }
+    .stage-vfx .combat-models { mask-image: linear-gradient(transparent, #000 10% 79%, transparent); }
     .stage-heading { padding: 10px 12px; }
     .stage-tools { margin-inline-start: auto; }
     .stage-speed-label { display: none; }
@@ -191,21 +191,9 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .game-page .combat-stage .stage-gauge > span, .game-page .combat-stage .stage-fighter, .game-page .combat-stage .stage-art { transition: none; }
-}
-
 .game-page .combat-stage {
-  .stage-world::before { content: ""; position: absolute; z-index: 2; inset: 0; pointer-events: none; opacity: .5; background: radial-gradient(circle at 19% 66%, #f7d594 0 1px, transparent 2px), radial-gradient(circle at 45% 31%, #f7d594 0 1px, transparent 2px), radial-gradient(circle at 73% 74%, #a3c8ed 0 1px, transparent 2px), radial-gradient(circle at 89% 28%, #d7e6ff 0 1px, transparent 2px); animation: stage-embers calc(8s * var(--battle-motion, 1)) ease-in-out infinite alternate; }
-  .stage-result { animation: stage-reveal calc(.55s * var(--battle-motion, 1)) cubic-bezier(.16, 1, .3, 1) both; }
-  &[data-presenting=true] .stage-centerpiece .stage-versus { color: #e4c68a; }
+  &[data-presenting=true] .stage-centerpiece { visibility: hidden; }
 }
-@keyframes stage-embers { from { opacity: .15; transform: translateY(8px); } to { opacity: .65; transform: translateY(-16px); } }
-@keyframes stage-reveal { from { opacity: 0; margin-top: 15px; } to { opacity: 1; margin-top: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .game-page .combat-stage .stage-world::before, .game-page .combat-stage .stage-result { animation: none; }
-}
-
 .game-page .combat-stage {
   .stage-context small { margin-left: 14px; color: #8898ab; font-size: 9px; font-weight: 600; letter-spacing: 0; text-transform: none; }
   .stage-footer .stage-damage { margin-top: 5px; color: #ee8c9b; font-size: 29px; line-height: 1.1; font-weight: 900; font-variant-numeric: tabular-nums; text-shadow: 0 0 16px #d75b7126; }
@@ -234,7 +222,7 @@
   .stage-build-resources:not(.stage-build-items) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 231px; max-width: 100%; }
   .stage-build-resources img { width: 54px; height: 54px; border: 1px solid #a8b7ca4d; border-radius: 4px; object-fit: cover; }
   .stage-build-resource { position: relative; display: block; min-width: 0; }
-  .stage-build-resource img { display: block; transition: filter calc(.25s * var(--battle-motion, 1)); }
+  .stage-build-resource img { display: block; }
   .stage-build-resource[data-cooling=true] img { filter: saturate(.45) brightness(.65); }
   [data-build-cooldown] { position: absolute; right: -2px; bottom: -2px; min-width: 23px; padding: 1px 4px; border: 1px solid #d3b47999; border-radius: 4px; background: #0c1524f5; color: #ffe1a0; font-size: 17px; font-weight: 900; line-height: 1.15; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 2px 5px #0008; pointer-events: none; }
   .stage-build-items { border-left: 1px solid #a8b7ca33; padding-left: 12px; }
@@ -284,51 +272,39 @@
 @media (max-width: 767px) { .game-page .combat-stage .stage-effect-name { width: 40px; height: 40px; font-size: 9px; } }
 
 .game-page .combat-stage {
-  .stage-control-vfx { position: absolute; inset: 0; pointer-events: none; }
-  .stage-stun-aura, .stage-silence-aura, .stage-disarm-aura { display: none; position: absolute; inset: 0; }
   .stage-control-labels { position: absolute; z-index: 2; top: 29%; left: 50%; transform: translateX(-50%); display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; max-width: 90%; pointer-events: none; }
+  // Keep badges with the name, outside the 3D strike. Their row follows
+  // the height of the heading, even when the hero name wraps.
+  .stage-world:has(.stage-vfx) {
+    .stage-fighter { display: flex; flex-direction: column; }
+    .stage-fighter-heading { order: -1; padding-bottom: 0; }
+    .stage-control-labels { position: relative; inset: auto; transform: none; margin: 4px 13px 0; justify-content: start; }
+    .stage-right .stage-control-labels { justify-content: end; }
+    @media (min-width: 768px) {
+      .stage-fighter-heading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+      .stage-right .stage-fighter-heading { flex-direction: row-reverse; }
+      .stage-fighter-heading h2 { order: 1; flex: 0 0 100%; }
+      .stage-meta, .stage-allegiance { margin: 0; }
+      .stage-control-labels { margin-inline: 28px; }
+      [data-control-label] { padding: 3px 8px; font-size: 10px; }
+    }
+  }
   [data-control-label] { padding: 5px 11px; border: 1px solid #f0c575aa; border-radius: 4px; background: #241b10ed; color: #ffe2a0; font-size: 12px; font-weight: 900; line-height: 1.2; letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 0 12px #edb84966; box-shadow: 0 3px 18px #0006, 0 0 20px #dca84e26; }
   [data-control-label=silenced] { border-color: #c39ae4aa; background: #23172fed; color: #e9cbff; text-shadow: 0 0 12px #bf80ed66; box-shadow: 0 3px 18px #0006, 0 0 20px #a45cd926; }
 
   .stage-fighter[data-stunned=true] {
-    .stage-art { filter: saturate(.55) sepia(.18); animation: stage-stun-lock calc(2.4s * var(--battle-motion, 1)) ease-in-out infinite; }
-    .stage-stun-aura { display: block; background: radial-gradient(ellipse at 50% 30%, #e3b45533, transparent 58%); box-shadow: inset 0 0 65px #edbb4c26; }
-    .stage-stun-aura::before { content: ''; position: absolute; top: 23%; left: 50%; width: 170px; height: 58px; margin-left: -85px; border: 2px solid #ebc16caa; border-left-color: transparent; border-right-color: #fff0b5; border-radius: 50%; box-shadow: 0 0 17px #e9b34166, inset 0 0 14px #e9b34133; animation: stage-stun-orbit calc(2.8s * var(--battle-motion, 1)) linear infinite; }
-    .stage-stun-aura::after { content: ''; position: absolute; top: 19%; left: 50%; width: 190px; height: 95px; margin-left: -95px; background: radial-gradient(circle at 12% 50%, #fff2bd 0 3px, #e4ae4c66 4px, transparent 9px), radial-gradient(circle at 78% 18%, #fff2bd 0 3px, #e4ae4c66 4px, transparent 9px), radial-gradient(circle at 74% 88%, #fff2bd 0 3px, #e4ae4c66 4px, transparent 9px); filter: drop-shadow(0 0 8px #f4c560); animation: stage-stun-orbit calc(2.8s * var(--battle-motion, 1)) linear infinite reverse; }
+    .stage-art { filter: saturate(.55) sepia(.18); }
   }
   .stage-fighter[data-silenced=true] {
     .stage-art { filter: saturate(.5) brightness(.82); }
-    .stage-silence-aura { display: block; background: radial-gradient(ellipse at 50% 30%, #9c5cce40, transparent 65%); box-shadow: inset 0 0 70px #9a61c933; animation: stage-silence-pulse calc(2.6s * var(--battle-motion, 1)) ease-in-out infinite; }
-    .stage-silence-aura::before { content: ''; position: absolute; top: 18%; left: 50%; width: 180px; height: 105px; margin-left: -90px; border: 1px solid #d4a7ed88; border-radius: 50%; background: repeating-linear-gradient(-18deg, transparent 0 17px, #c18be345 18px 19px, transparent 20px 31px); box-shadow: 0 0 30px #a46bd155, inset 0 0 30px #bd88df33; transform: rotate(-12deg); }
-    .stage-silence-aura::after { content: ''; position: absolute; top: 30%; left: 10%; width: 80%; height: 2px; background: linear-gradient(90deg, transparent, #e9c4ff, transparent); box-shadow: 0 0 16px 3px #b777e166; transform: rotate(-8deg); }
   }
   [data-control-label=disarmed] { border-color: #df8696aa; background: #301721ed; color: #ffbeca; text-shadow: 0 0 12px #de6f8b66; box-shadow: 0 3px 18px #0006, 0 0 20px #bd506f26; }
-  .stage-fighter[data-disarmed=true] {
-    .stage-disarm-aura { display: block; background: radial-gradient(ellipse at 50% 38%, #d3537433, transparent 60%); box-shadow: inset 0 0 65px #c44d6b26; animation: stage-disarm-bind calc(2.8s * var(--battle-motion, 1)) ease-in-out infinite; }
-    .stage-disarm-aura::before, .stage-disarm-aura::after { content: ''; position: absolute; top: 25%; left: 10%; width: 80%; height: 7px; border-top: 1px solid #ffc0cb99; border-bottom: 1px solid #e77c9499; background: linear-gradient(90deg, transparent, #d9567a66 20%, #ffc6d399 50%, #d9567a66 80%, transparent); box-shadow: 0 0 17px #db5d7a66; transform: rotate(12deg); }
-    .stage-disarm-aura::after { top: 40%; transform: rotate(12deg); }
-  }
   .stage-fighter[data-stunned=true][data-silenced=true] .stage-art { filter: saturate(.35) brightness(.82) sepia(.12); }
-  &[data-finished=true]:not([data-presenting=true]) .stage-fighter .stage-art,
-  &[data-finished=true]:not([data-presenting=true]) .stage-control-vfx * { animation-play-state: paused; }
 }
-@keyframes stage-stun-orbit { 0% { transform: rotate(-7deg) scale(.96); opacity: .65; } 50% { transform: rotate(7deg) scale(1.06); opacity: 1; } 100% { transform: rotate(-7deg) scale(.96); opacity: .65; } }
-@keyframes stage-stun-lock { 0%, 18%, 100% { transform: scale(1.02); } 4%, 12% { transform: scale(1.025) translateX(-3px); } 8%, 16% { transform: scale(1.025) translateX(3px); } }
-@keyframes stage-disarm-bind { 0%, 100% { opacity: .5; transform: scaleX(.97); } 50% { opacity: 1; transform: scaleX(1.03); } }
-@keyframes stage-silence-pulse { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
 @media (max-width: 767px) {
   .game-page .combat-stage {
     .stage-control-labels { top: 27%; gap: 4px; }
     [data-control-label] { padding: 4px 6px; font-size: 9px; letter-spacing: .07em; }
-    .stage-fighter[data-stunned=true] .stage-stun-aura::before { width: 110px; height: 40px; margin-left: -55px; }
-    .stage-fighter[data-stunned=true] .stage-stun-aura::after { width: 130px; height: 74px; margin-left: -65px; }
-    .stage-fighter[data-silenced=true] .stage-silence-aura::before { width: 120px; height: 80px; margin-left: -60px; }
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .game-page .combat-stage {
-    .stage-fighter[data-stunned=true] .stage-art,
-    .stage-control-vfx *, .stage-control-vfx *::before, .stage-control-vfx *::after { animation: none !important; }
   }
 }
 
@@ -379,26 +355,17 @@
 }
 
 .game-page .combat-stage {
-  .stage-evade-echo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; opacity: 0; filter: saturate(.35) brightness(1.5); mask-image: linear-gradient(0deg, transparent 30%, #000 65%, transparent); }
-  .stage-evade-wind { position: absolute; inset: 18% 3% 38%; opacity: 0; background: repeating-linear-gradient(-12deg, transparent 0 25px, #9befdf66 26px, #ccfff2bb 27px, transparent 29px 47px); mask-image: radial-gradient(ellipse, #000, transparent 70%); filter: drop-shadow(0 0 9px #65d9c3); }
-  .stage-float.evade { top: 32%; padding: 8px 15px; border: 1px solid #9cf1df77; border-radius: 6px; background: linear-gradient(110deg, #0a2429ed, #0b1824ed); color: #bbfff1; font-size: clamp(28px, 3.7vw, 52px); letter-spacing: .09em; white-space: nowrap; text-shadow: 0 2px 0 #092329, 0 0 24px #70e1c788; box-shadow: 0 5px 28px #0006, 0 0 35px #66dcb633; }
   .stage-footer .stage-damage[data-outcome=evaded] { color: #9be8d7; font-size: clamp(20px, 2.3vw, 29px); letter-spacing: .08em; text-shadow: 0 0 18px #71d9be33; }
-}
-@media (max-width: 767px) {
-  .game-page .combat-stage .stage-float.evade { padding: 6px 8px; font-size: 24px; letter-spacing: .05em; }
 }
 
 .game-page .combat-stage {
-  .stage-combat-stat { position: relative; transition: border-color .25s, background .25s, box-shadow .25s; }
+  .stage-combat-stat { position: relative; }
   .stage-combat-stat[data-stat-state=buff] { border-color: #82d5ae88; background: linear-gradient(115deg, #173b34ed, #0b1b23ed); box-shadow: inset 0 0 14px #77dca51a, 0 0 16px #78d5a626; }
   .stage-combat-stat[data-stat-state=debuff] { border-color: #e5899b99; background: linear-gradient(115deg, #3c202eed, #171623ed); box-shadow: inset 0 0 14px #e877921a, 0 0 16px #e478912b; }
   .stage-combat-stat[data-stat-state=buff] [data-stat-value] { color: #b3f2cd; text-shadow: 0 0 12px #77dca54d; }
   .stage-combat-stat[data-stat-state=debuff] [data-stat-value] { color: #ffc1cc; text-shadow: 0 0 12px #ed7e9655; }
   .stage-combat-stat:not([data-stat-state=normal]) small { color: #dfddd8; }
   .stage-combat-stat:not([data-stat-state=normal]) [data-stat-modifier] { font-size: 12px; border: 1px solid currentColor; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .game-page .combat-stage .stage-combat-stat { transition: none; }
 }
 
 /* Effects occupy a bounded panel beside the last action, never another footer row. */

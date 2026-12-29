@@ -416,6 +416,7 @@ export default class InvokeCreation {
     if ((this.draftAction || this.el.querySelector('#create-button')).disabled) return;
     if (this.draft) {
       this.picks.push({avatar: this.state.avatar, skills: [...this.state.skills], preset: this.state.custom ? null : this.state.preset});
+      this.hook.observe?.('hero_picked_' + this.picks.length);
       if (this.state.custom) this.state = selectBuild({...this.state, custom: false}, {type: 'build', index: 0}, this.data);
       this.updateDraft();
       if (this.picks.length === 3) this.draftAction.focus();

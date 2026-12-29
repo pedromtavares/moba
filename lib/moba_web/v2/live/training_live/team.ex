@@ -38,7 +38,7 @@ defmodule MobaWeb.V2.TrainingLive.Team do
         {:noreply, push_navigate(socket, to: path)}
 
       record && record.phase != "draft" ->
-        {:noreply, load(socket, record)}
+        {:noreply, socket |> assign(:upgrade_skills, params["upgrade"] == "1") |> load(record)}
 
       true ->
         {:noreply, push_navigate(socket, to: ~p"/new")}

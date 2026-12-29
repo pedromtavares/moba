@@ -1,6 +1,5 @@
 import {GAZE, GUARD, RECOIL, STRIKE, paint, plate} from './art.js';
 import {createInk, random} from './ink.js';
-import {drawTrack} from './effects.js';
 import {lights} from './palette.js';
 import {panelName, sequence, statusNames, transformed} from './sequence.js';
 
@@ -45,7 +44,7 @@ export function caption(move, units) {
   return 'No HP change';
 }
 
-function strip(ink, images, units, move) {
+function strip(ink, images, units, move, fx) {
   const {W, H, ctx, poly, shade, letter, flare, star, halftone} = ink;
   const {event, actor, target, shot, stunned, charging, tracks, ultimate} = move;
   const hero = side => units.find(u => u.side === side);
@@ -84,8 +83,8 @@ function strip(ink, images, units, move) {
   halftone([0, 0, W * .22, 0, 0, H], .62);
   halftone([W, 0, W * .74, H, W, H], .72);
   ink.inkRays(W * cut, H * .45, event.number * .13, ultimate ? .76 : .35);
-  for (const track of tracks) {
-    drawTrack(ink, track, track.time + track.length * .21, move);
+  if (fx?.draw(move, move.contact + move.recovery * .09, Math.round(W * 1.6), Math.round(H * 1.6))) {
+    ctx.drawImage(fx.canvas, 0, 0, W, H);
   }
   shade(0, H * .44, W, H * .56, [[0, '#0b061000'], [1, '#0c0515f3']]);
   const size = W < 800 ? 36 : 33;
@@ -110,7 +109,7 @@ function strip(ink, images, units, move) {
 
 // Render once at print resolution. The same art is used for the resting
 // page, the background of a moving panel and the local PNG export.
-export function printPage(ctx, page, images, units) {
+export function printPage(ctx, page, images, units, fx) {
   const {W, H, panels} = page;
   ctx.fillStyle = paper;
   ctx.fillRect(0, 0, W, H);
@@ -121,7 +120,7 @@ export function printPage(ctx, page, images, units) {
     ctx.save();
     ink.poly(polygon, black);
     ctx.clip();
-    strip(ink, images, units, move);
+    strip(ink, images, units, move, fx);
     ctx.restore();
     ink.poly(polygon, null, black, 5);
     for (let i = 0; i < 16; i++) {

@@ -1,7 +1,6 @@
 import {GUARD, STRIKE, GAZE, RECOIL, paint, plate} from './art.js';
-import {clamp, env, out} from './ink.js';
+import {clamp, out} from './ink.js';
 import {atmosphere} from './lighting.js';
-import {drawTrack} from './effects.js';
 import {presence} from './presence.js';
 import {foregroundDetail} from './depth.js';
 
@@ -105,24 +104,21 @@ function camp(ink, images, mode, units, selected, box, time, intro, shift) {
   ctx.restore();
 }
 
-function cover(ink, images, mode, hero, time, intro, shift, close, preview, pose) {
+function cover(ink, images, mode, hero, time, intro, shift, close, pose) {
   const {ctx, W, H, poly, shade, dust, halftone, inkRays, inkSides, flare, unit} = ink;
   const draft = mode === 'draft';
   const boss = mode === 'boss';
   const slim = W < H * 1.61;
   const x = W * (draft && !slim ? .468 : .5);
   const y = H * (draft ? .311 : boss ? .396 : mode === 'ink' ? .32 : .37);
-  const q = preview ? preview.elapsed / preview.move.duration : 0;
-  const attack = env(q, .08, .28, .57, .93);
-  const action = q > .25 && q < .85;
-  const main = plate(images, hero.code, close ? GAZE : action ? STRIKE : pose);
+  const main = plate(images, hero.code, close ? GAZE : pose);
   const drift = shift * W * .018 + W * .011 * sin(time * .54);
   const rise = H * .009 * cos(time * .86);
-  const focus = x + drift + W * (.024 * attack - .056 * (1 - intro));
-  const zoom = 1.036 + .12 * (1 - intro) + .081 * attack;
+  const focus = x + drift - W * .056 * (1 - intro);
+  const zoom = 1.036 + .12 * (1 - intro);
   if (!draft || close) {
     const eye = paint(ctx, main, [0, 0, W, H], [focus, close ? H * .48 : y + rise], zoom, boss || mode === 'ink');
-    if (!close && !action && pose === GUARD) {
+    if (!close && pose === GUARD) {
       foregroundDetail(ink, main, hero.code, eye, time, shift);
       presence(ink, hero.code, eye, time);
     }
@@ -132,7 +128,7 @@ function cover(ink, images, mode, hero, time, intro, shift, close, preview, pose
     const margin = W * (slim ? .365 : .254);
     const skew = W * (slim ? .053 : .048);
     const l = x - margin, r = x + margin;
-    const outer = plate(images, hero.code, action ? GUARD : STRIKE);
+    const outer = plate(images, hero.code, STRIKE);
     paint(ctx, outer, [0, 0, W, H], [x + W * .055 - drift, H * .46], 1.09, true);
     ctx.fillStyle = '#080e1d82';
     ctx.fillRect(0, 0, W, H);
@@ -141,8 +137,8 @@ function cover(ink, images, mode, hero, time, intro, shift, close, preview, pose
     poly([l + skew, 0, r + skew, 0, r - skew, H, l - skew, H]);
     ctx.clip();
     const eye = paint(ctx, main, [l - skew, 0, r + skew, H * (slim ? 1 : .841)],
-      [focus - .026 * W * attack, y + rise], zoom + .056);
-    if (!action && pose === GUARD) {
+      [focus, y + rise], zoom + .056);
+    if (pose === GUARD) {
       foregroundDetail(ink, main, hero.code, eye, time, shift);
       presence(ink, hero.code, eye, time);
     }
@@ -165,16 +161,7 @@ function cover(ink, images, mode, hero, time, intro, shift, close, preview, pose
   atmosphere(ink, hero.code, time, 0, W);
   dust(time, true, .71);
   dust(time + .15, false, .49);
-  inkRays(focus, y, time, (1 - intro) * .81 + .26 * attack);
-  if (preview) {
-    const {move, elapsed} = preview;
-    ctx.save();
-    // Keep preview effects visible between the two draft control columns.
-    ctx.translate(x - W * .315, -H * .04);
-    ctx.scale(.63, .89);
-    for (const track of move.tracks) drawTrack(ink, track, elapsed, move);
-    ctx.restore();
-  }
+  inkRays(focus, y, time, (1 - intro) * .81);
   shade(0, H * .69, W, .31 * H, [[0, '#06091a00'], [1, '#070b19f5']]);
   if (intro < 1 && mode !== 'ink') {
     const edge = (W + 150) * intro;
@@ -237,7 +224,7 @@ function triumph(ink, images, units, time, entering) {
   dust(time, true, .83);
 }
 
-export function story(ink, images, state, time, entering, shift, close, preview, pose = GUARD) {
+export function story(ink, images, state, time, entering, shift, close, pose = GUARD) {
   const {mode, units, selected, box} = state;
   const {ctx, W, H} = ink;
   const intro = out(entering);
@@ -255,6 +242,6 @@ export function story(ink, images, state, time, entering, shift, close, preview,
   } else if (Object.hasOwn(places, mode)) {
     scenery(ink, images, mode, time);
     if (mode !== 'shop' && box && units.length) camp(ink, images, mode, units, selected, box, time, intro, shift);
-  } else if (units.length) cover(ink, images, mode, units[selected], time, intro, shift, close, preview, pose);
+  } else if (units.length) cover(ink, images, mode, units[selected], time, intro, shift, close, pose);
   ctx.restore();
 }

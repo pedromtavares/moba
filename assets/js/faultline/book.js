@@ -1,4 +1,5 @@
-import {createInk, env, lerp} from './ink.js';
+import {createInk} from './ink.js';
+import {CombatFX} from './webgl.js';
 import {duel} from './duel.js';
 import {scars} from './direction.js';
 import {panelName} from './sequence.js';
@@ -54,6 +55,12 @@ export class BattleBook {
       this.root.hidden = true;
       return;
     }
+    if (!this.fx) {
+      this.fx = new CombatFX(() => {
+        if (!this.root.hidden) this.print();
+      });
+      if (this.fx.gl) this.canvas.after(this.fx.canvas);
+    }
     const changing = this.key !== key;
     if (changing) {
       this.key = key;
@@ -65,8 +72,6 @@ export class BattleBook {
     }
     const playbackChanged = !!this.tempo !== !!tempo;
     this.tempo = tempo;
-    this.play.hidden = !tempo;
-    this.root.classList.toggle('is-still', !tempo);
     if (this.root.hidden) this.audio.cue('page');
     if (changing || this.root.hidden || playbackChanged) this.print();
     this.root.hidden = false;
@@ -76,9 +81,6 @@ export class BattleBook {
     this.index = Math.max(0, Math.min(this.total - 1, this.index + dir));
     this.print();
     this.audio.cue(dir < 0 ? 'back' : 'forward');
-    if (this.tempo) {
-      this.canvas.animate?.([{opacity: .3, transform: 'translateX(' + dir * 12 + 'px)'}, {opacity: 1}], {duration: 190});
-    }
   }
 
   print() {
@@ -88,9 +90,12 @@ export class BattleBook {
     this.page = composePage(events.slice(start, start + pageSize), units, this.size.matches);
     const {W, H, panels} = this.page;
     const ctx = surface(this.paper, W, H);
-    printPage(ctx, this.page, this.images, units);
+    printPage(ctx, this.page, this.images, units, this.fx);
+    this.fx.clear();
     this.ctx = surface(this.canvas, W, H);
     this.still();
+    const canReplay = this.tempo && this.fx.ready;
+    this.play.hidden = !canReplay;
     this.prev.disabled = !this.index;
     this.next.disabled = this.index + 1 === this.total;
     this.root.querySelector('[data-page]').textContent = 'Page ' + (this.index + 1) + ' / ' + this.total;
@@ -102,11 +107,11 @@ export class BattleBook {
       button.style.top = top / H * 100 + '%';
       button.style.height = height / H * 100 + '%';
       const label = 'Turn ' + move.event.number + '. ' + move.event.summary;
-      button.setAttribute('aria-label', 'Replay ' + label);
+      button.disabled = !canReplay;
+      button.setAttribute('aria-label', canReplay ? 'Replay ' + label : label);
       button.title = label;
       return button;
     }));
-    this.hits.querySelectorAll('button').forEach(b => { b.disabled = !this.tempo; });
   }
 
   still() {
@@ -114,15 +119,18 @@ export class BattleBook {
   }
 
   animate(index, continuous) {
-    if (!this.tempo || !this.page.panels[index]) return;
+    if (!this.tempo || !this.fx.ready || !this.page.panels[index]) return;
     this.stop();
     const {W, H, panels} = this.page;
-    const {move, top, height, polygon} = panels[index];
+    const {move} = panels[index];
     const {ctx, tempo, scene} = this;
     this.play.textContent = 'Stop replay';
     this.hits.hidden = true;
     const start = performance.now();
-    const view = {shift: 0, marks: scars(scene.events, move.event.number, scene.encounter?.scars)};
+    const units = scene.units.map(u => ({...u, ...move.event.before[u.side]}));
+    duel(createInk(ctx, W, H, scale), this.images, units, {
+      marks: scars(scene.events, move.event.number, scene.encounter?.scars)
+    });
     this.audio.turn(move, tempo);
     const tick = now => {
       const elapsed = Math.max(0, (now - start) / tempo);
@@ -131,19 +139,7 @@ export class BattleBook {
         if (continuous && index + 1 < panels.length) this.animate(index + 1, true);
         return;
       }
-      this.still();
-      const q = env(elapsed, 0, Math.min(125, move.contact), move.duration - 128, move.duration);
-      const y = lerp(top, 0, q);
-      const h = lerp(height, H, q);
-      const ink = createInk(ctx, W, h, scale);
-      const bounds = polygon.map((v, i) => i % 2 ? v + (i >= 5 ? h - height : 0) : v);
-      ctx.save();
-      ctx.translate(0, y);
-      ink.poly(bounds, '#0b0914');
-      ctx.clip();
-      duel(ink, this.images, scene.units, elapsed / 1000, move, elapsed, false, view);
-      ink.poly(bounds, null, '#130f17', 7);
-      ctx.restore();
+      this.fx.draw(move, elapsed, this.canvas.width, this.canvas.height);
       this.frame = requestAnimationFrame(tick);
     };
     this.frame = requestAnimationFrame(tick);
@@ -153,6 +149,7 @@ export class BattleBook {
     if (!this.frame) return;
     cancelAnimationFrame(this.frame);
     this.frame = null;
+    this.fx.clear();
     this.audio.stop();
     this.hits.hidden = false;
     this.play.textContent = 'Play page';
@@ -191,6 +188,7 @@ export class BattleBook {
 
   destroy() {
     this.stop();
+    this.fx?.dispose();
     this.listeners.abort();
     this.root.hidden = true;
   }

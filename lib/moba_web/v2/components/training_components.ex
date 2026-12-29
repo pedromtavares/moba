@@ -180,8 +180,8 @@ defmodule MobaWeb.V2.Components.TrainingComponents do
     """
   end
 
-  def target_rewards_tooltip(reward, label, difficulty, reward_mode \\ nil) do
-    assigns = %{reward: reward, label: label, difficulty: difficulty, reward_mode: reward_mode}
+  def target_rewards_tooltip(reward, label, difficulty, reward_mode \\ nil, xp \\ nil) do
+    assigns = %{reward: reward, xp: xp || reward, label: label, difficulty: difficulty, reward_mode: reward_mode}
     assigns |> rewards_tooltip() |> Phoenix.HTML.Safe.to_iodata() |> IO.iodata_to_binary()
   end
 
@@ -198,7 +198,7 @@ defmodule MobaWeb.V2.Components.TrainingComponents do
       <dl>
         <div data-reward="xp">
           <dt><.icon name="game-xp" class="rewards-tooltip-icon" /><span>XP</span></dt>
-          <dd>+{@reward}</dd>
+          <dd>+{@xp}</dd>
         </div>
         <div data-reward="gold">
           <dt><.icon name="game-gold" class="rewards-tooltip-icon" /><span>Gold</span></dt>
@@ -206,11 +206,12 @@ defmodule MobaWeb.V2.Components.TrainingComponents do
         </div>
       </dl>
       <p :if={@reward_mode == :shared} data-reward-allocation="shared">
-        Each hero: +{div(@reward, 3)} Gold and +{div(@reward, 3)} XP
+        Each hero: +{div(@reward, 3)} Gold and +{div(@xp, 3)} XP
       </p>
       <p :if={@reward_mode == :focus} data-reward-allocation="focus">
-        Fighting hero: +{@reward} Gold and +{@reward} XP
+        Fighting hero: +{@reward} Gold and +{@xp} XP
       </p>
+      <p :if={@xp > @reward}>Includes the first victory bonus of +{div(@xp - @reward, 3)} XP per hero.</p>
     </article>
     """
   end

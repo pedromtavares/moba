@@ -1,0 +1,80 @@
+// The server enables the next command before the enemy animation has landed.
+// Reveal the prompt in sync with CombatStage's click guard.
+.game-page #battle-page #battle-bar #attack-button #training-your-turn { display: none; }
+.game-page #battle-page:has(#combat-stage[data-presenting=false]) #battle-bar {
+  #attack-button:has(#training-your-turn):not([disabled], [data-action-loading]) {
+    scroll-margin-block: 12px;
+    box-shadow: inset 0 0 0 3px #fff2c4, inset 0 -6px #b56a2d;
+    #training-your-turn {
+      display: inline-flex; grid-column: 1; align-items: center; gap: .45em;
+      padding: .3em .88em; color: #fff4c6; background: #352235;
+      font: 1000 clamp(13px,1.1vw,18px)/1 'Nunito',sans-serif;
+      letter-spacing: .08em; text-transform: uppercase; transform: skew(-6deg);
+      .ui-icon { width: 1em; height: 1em; color: #ffcf74; }
+    }
+    .attack-verb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    @media (prefers-reduced-motion: no-preference) {
+      animation: ready-for-action .65s ease-out 2;
+    }
+    @media (max-width: 767px) {
+      .loading-text { row-gap: 5px; }
+      #training-your-turn { padding: .36em .6em; font-size: 12px; }
+    }
+  }
+}
+@keyframes ready-for-action {
+  35% { filter: brightness(1.2); transform: translateY(-3px); }
+}
+
+.game-page #battle-page:has(#training-field) #battle-bar #training-battle-result[data-first-victory] {
+  --space: clamp(6px,1.2svh,14px);
+  .victory-crest { width: clamp(100px,min(38cqw,23svh),245px); }
+  h3 { font-size: clamp(48px,min(20cqw,11svh),128px); }
+  .team-result-spoils { font-size: clamp(17px,4.8cqw,30px); }
+  @media (max-width: 767px) and (max-height: 620px) {
+    --space: 5px;
+    .victory-crest { display: none; }
+  }
+  #training-first-progress {
+    width: min(100%,460px);
+    ul {
+      list-style: none; margin: 0; padding: 0; display: flex; justify-content: center;
+      gap: clamp(4px,1.5cqw,10px);
+    }
+    li {
+      flex: 1; max-width: 165px; min-width: 0;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 8px 3px; background: linear-gradient(165deg,#162b42e6,#101425e6);
+      border-block: 1px solid #eeb25c8f;
+      font: 800 clamp(12px,3cqw,15px)/1.1 'Nunito',sans-serif;
+    }
+    img {
+      width: clamp(32px,10cqw,50px); height: auto; aspect-ratio: 1; object-fit: cover;
+      border-radius: 50%; border: 2px solid #ffd18a;
+    }
+    strong { font-weight: 900; color: #fff6de; overflow-wrap: anywhere; }
+    span { color: #9de3ff; }
+    b { color: #ffdc86; font-size: 1.24em; font-weight: 1000; }
+    p {
+      margin: var(--space) 0 0; font-size: clamp(14px,3.4cqw,19px);
+      line-height: 1.15; font-weight: 900; color: #fff5d9; text-shadow: 0 2px 6px #060717;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      li { animation: hero-level-gain .45s .15s ease-out both; }
+      li:nth-child(2) { animation-delay: .24s; }
+      li:nth-child(3) { animation-delay: .33s; }
+    }
+  }
+}
+// Give the upgrade action room on short screens after the last hit lands.
+@media (max-width: 767px) and (max-height: 760px) {
+  .game-page #battle-page:has(#training-field):has(#training-battle-result[data-first-victory]) #combat-stage[data-presenting=false] {
+    --fl-tools: 0px;
+    --fl-frame: clamp(110px,24svh,178px);
+    .stage-combat-stats, .stage-build-loadout { display: none; }
+  }
+}
+@keyframes hero-level-gain {
+  from { opacity: 0; transform: translateY(8px); }
+  65% { filter: brightness(1.35); }
+}

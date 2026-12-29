@@ -68,7 +68,7 @@ defmodule MobaWeb.GameController do
     else
       with key when is_binary(key) <- get_session(conn, :cache_key),
            {:ok, picks} <- Game.TeamTraining.decode_roster(params["roster"]),
-           {:ok, player} <- Game.TeamRuns.start_guest_training(key, picks) do
+           {:ok, player} <- Game.TeamRuns.start_guest_training(key, picks, get_session(conn, :onboarding_visit_id)) do
         if player.user_id do
           redirect(conn, to: "/users/log_in")
         else
@@ -76,6 +76,7 @@ defmodule MobaWeb.GameController do
 
           conn
           |> delete_session(:cache_key)
+          |> delete_session(:onboarding_visit_id)
           |> put_session(:player_id, player.id)
           |> redirect(to: path)
         end

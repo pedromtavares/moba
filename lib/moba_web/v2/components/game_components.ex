@@ -570,7 +570,6 @@ defmodule MobaWeb.V2.Components.GameComponents do
     ~H"""
     <div class="summit-sky" aria-hidden="true">
       <img src="/images/faultline/ascent.webp" alt="" />
-      <i :for={n <- 1..12} style={"--leaf: #{n}"}></i>
     </div>
     <div class="summit-crest">
       <.award_wings />

@@ -118,11 +118,6 @@
     >
       <img class="stage-art" src={unit.art} alt={unit.avatar} />
       <div class="stage-art-shade" aria-hidden="true"></div>
-      <div class="stage-control-vfx" aria-hidden="true">
-        <span class="stage-stun-aura"></span>
-        <span class="stage-silence-aura"></span>
-        <span class="stage-disarm-aura"></span>
-      </div>
       <div class="stage-control-labels">
         <span
           data-control-label="stunned"
@@ -204,7 +199,6 @@
           aria-valuemax={unit.maxHp}
           aria-valuenow={unit.hp}
         >
-          <span class="stage-health-trail" style={"width:#{unit.hp / unit.maxHp * 100}%"}></span>
           <span class="stage-health-fill" style={"width:#{unit.hp / unit.maxHp * 100}%"}></span>
           <strong class="stage-health-percentage" data-unit-hp-percent aria-hidden="true">
             {if unit.hp > 0 && unit.maxHp > 0, do: min(100, max(1, round(unit.hp / unit.maxHp * 100))), else: 0}%
@@ -311,7 +305,14 @@
         end}
       </p>
     </section>
-    <div id="stage-vfx" class="stage-vfx" aria-hidden="true"></div>
+    <div
+      :if={@battle.type not in ["pve", "league"]}
+      id="stage-vfx"
+      class="stage-vfx"
+      data-mode="duel"
+      aria-hidden="true"
+    >
+    </div>
     <div
       id="stage-duel-clock"
       class="stage-result stage-duel-clock"

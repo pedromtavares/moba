@@ -1,4 +1,4 @@
-import {clamp, env, random, smooth} from './ink.js';
+import {clamp, random} from './ink.js';
 import {lights} from './palette.js';
 
 const {sin, cos, PI, min, max} = Math;
@@ -143,30 +143,4 @@ function shield(ink, x, y, r, physical, pulse) {
   }
   flare(r * .5, -r * .12, r * 1.1, color, .64);
   ctx.restore();
-}
-
-export function recoveryLight(ink, move, p) {
-  const {W, H, ctx, unit, line, flare, screen, over} = ink;
-  const {actor, target, shot, tracks} = move;
-  if (!(p > 0 && p < 1) || !shot) return;
-  const drain = tracks.some(t => ['feast', 'life_drain', 'sunder'].includes(t.code));
-  for (const [side, change] of [[actor, shot.actorChange], [target, shot.targetChange]]) {
-    if (change <= 0) continue;
-    const dir = side === 'left' ? 1 : -1;
-    const recover = drain && side === actor && shot.landed;
-    const x = W * (.5 - dir * .24), y = H * .42;
-    screen();
-    for (let i = 0; i < 14; i++) {
-      const t = (p - i * .019) / .7;
-      if (t <= 0 || t >= 1) continue;
-      const dx = recover ? W * .465 * dir * (1 - smooth(t, 0, 1)) : W * .18 * (random(i) - .5);
-      const dy = H * (recover ? -.21 * sin(t * PI) : .34 - t * .39) + H * (random(i * .44) - .5) * .16;
-      ctx.globalAlpha = env(t, 0, .14, .73, 1);
-      flare(x + dx, y + dy, unit * 26, '#55ffb8', .75);
-      const r = unit * (3 + 3 * random(2 * i));
-      line(x + dx - r, y + dy, x + dx + r, y + dy, '#b2ffdb', unit * 1.8);
-      line(x + dx, y + dy - r, x + dx, y + dy + r, '#b2ffdb', unit * 1.8);
-    }
-    over();
-  }
 }

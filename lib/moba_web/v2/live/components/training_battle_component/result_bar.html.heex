@@ -20,6 +20,7 @@ result =
   aria-labelledby="training-result-title"
   data-result={result}
   data-league={@earned_league}
+  data-first-victory={if won? && @first_progress != [], do: "true"}
 >
   <img
     :if={result == "defeat"}
@@ -74,6 +75,24 @@ result =
           <.icon name="game-xp" />+{rewards.xp} XP
         </span>
       </p>
+      <section
+        :if={won? && @first_progress != []}
+        id="training-first-progress"
+        aria-label="First victory rewards"
+        role="status"
+      >
+        <ul>
+          <li :for={grant <- @first_progress} id={"training-level-up-#{grant.id}"}>
+            <img src={GH.training_portrait_url(grant.avatar)} alt="" width="40" height="40" />
+            <strong>{grant.avatar.name}</strong>
+            <span>+{grant.xp} XP</span>
+            <b>Lv {grant.from_level} → {grant.level}</b>
+          </li>
+        </ul>
+        <p :if={Enum.all?(@first_progress, &(&1.points == 1))}>
+          {if length(@first_progress) == 1, do: hd(@first_progress).avatar.name, else: "Each hero"} earned a skill point.
+        </p>
+      </section>
       <p :if={!target_battle?} class={if won?, do: "league-stage-cleared", else: "league-outcome-description"}>
         <%= if won? && !@earned_league do %>
           Battle {@index} cleared · {roster_name(@battle.defender)} defeated
@@ -87,6 +106,7 @@ result =
       navigate={@continue_path}
       class={if @engagement_complete, do: "btn league-return base-secondary", else: "btn league-continue"}
       data-battle-continue="true"
+      data-first-upgrade={if @upgrade_skills, do: "true"}
       aria-keyshortcuts="Space"
     >
       {@continue_label} <span aria-hidden="true">→</span>

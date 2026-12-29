@@ -1,12 +1,14 @@
 import {faces, GUARD} from './art.js';
-import {clamp, createInk, env} from './ink.js';
+import {clamp, createInk} from './ink.js';
 import {previewMove} from './sequence.js';
 import {duel} from './duel.js';
+import {CombatFX} from './webgl.js';
+import {loadReel} from './reel.js';
 import {BattleBook} from './book.js';
 import {story} from './story.js';
 
 const vistas = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'caldera'];
-const inserts = new Set(['clash', 'elder_dragon', 'ascent', ...vistas]);
+const inserts = new Set(['elder_dragon', 'ascent', ...vistas]);
 
 async function loadPainting(code) {
   const image = new Image();
@@ -24,6 +26,7 @@ async function loadPainting(code) {
 
 function required(state, inspecting) {
   const {mode, units} = state;
+  if (mode === 'duel') return [];
   const codes = new Set(mode === 'shop' ? [] : units.map(hero => hero.code));
   if (mode === 'battle') codes.add(vistas[state.tier] || 'caldera');
   if (inspecting) codes.add(units[0].code === 'tusk' ? 'lina' : 'tusk');
@@ -33,7 +36,6 @@ function required(state, inspecting) {
         units.some(unit => unit.build?.skills?.some(skill => skill.code === 'elder_dragon_form'))) {
       codes.add('elder_dragon');
     }
-    if (codes.has('lina') && codes.has('tusk')) codes.add('clash');
   }
   return [...codes];
 }
@@ -65,7 +67,7 @@ export class ComicStage {
       else this.requestFrame();
     };
     this.pointer = e => {
-      if (this.reduced || this.action || this.state?.mode === 'rival' || e.pointerType === 'touch') return;
+      if (this.reduced || this.action || this.combat || this.state?.mode === 'rival' || e.pointerType === 'touch') return;
       const rect = this.el.getBoundingClientRect();
       this.shift = e.type === 'pointerleave' ? 0 : clamp((e.clientX - rect.left) / rect.width * 2 - 1, -1, 1);
       this.requestFrame();
@@ -86,8 +88,19 @@ export class ComicStage {
       };
       this.gallery?.addEventListener('click', this.selectPose);
     }
-    el.append(this.canvas);
+    this.combat = ['battle','duel'].includes(el.dataset.mode);
+    if (el.dataset.mode === 'duel') {
+      this.vitals = [...el.parentElement.querySelectorAll('.stage-vitals')];
+      for (const row of this.vitals) this.resize.observe(row);
+    } else el.append(this.canvas);
+    if (this.combat) this.prepareFX();
     document.fonts?.load('40px "Faultline Press"').catch(() => {});
+  }
+
+  prepareFX() {
+    if (this.fx) return;
+    this.fx = new CombatFX(() => this.requestFrame());
+    if (this.fx.gl) this.el.append(this.fx.canvas);
   }
 
   setPose(pose) {
@@ -104,8 +117,9 @@ export class ComicStage {
 
   display(state, visible, reduced) {
     this.visible = visible;
-    this.reduced = reduced;
+    this.reduced = reduced || state.mode === 'triumph';
     this.state = state;
+    this.dirty = true;
     if (reduced && !this.inspecting) this.action = null;
     if (!visible) return this.cancelFrame();
     this.needsMeasure = true;
@@ -134,6 +148,11 @@ export class ComicStage {
       for (const [code, image] of loaded.filter(Boolean)) this.images.set(code, image);
       if (this.gallery) this.setPose(GUARD);
       this.ready = true;
+      // Live turns cannot wait for a download. After the team art is ready,
+      // warm the shared reel while the player is choosing their first rival.
+      if (this.el.id === 'training-party' && !this.reduced && !navigator.connection?.saveData) {
+        loadReel('low').catch(() => {}); // Combat retries a failed preload.
+      }
       if (this.log) this.logUpdate(this.log);
       this.needsMeasure = true;
       this.entered = performance.now();
@@ -145,8 +164,16 @@ export class ComicStage {
 
   measure() {
     const rect = this.el.getBoundingClientRect();
-    const W = Math.round(rect.width), H = Math.round(rect.height);
+    const W = Math.round(rect.width);
+    let H = Math.round(rect.height);
     if (!W || !H) return false;
+    if (this.vitals?.length) {
+      // The two loadouts wrap independently. Place the highest row in the
+      // bottom fade of the 3D layer, below the smaller item activations.
+      const top = Math.min(...this.vitals.map(row => row.getBoundingClientRect().top));
+      H = Math.min(H, Math.max(1, Math.round((top - rect.top) * 1.2)));
+      this.fx.canvas.style.height = H + 'px';
+    }
     const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2100000 / (W * H)));
     const width = Math.round(W * dpr), height = Math.round(H * dpr);
     if (this.canvas.width !== width || this.canvas.height !== height || !this.ink) {
@@ -175,6 +202,7 @@ export class ComicStage {
         this.state.box.cuts = [(a.right + b.left) / 2 - rect.left, (b.right + c.left) / 2 - rect.left];
       }
     }
+    this.dirty = true;
     this.needsMeasure = false;
     return true;
   }
@@ -188,6 +216,7 @@ export class ComicStage {
 
   inspect(open) {
     this.inspecting = open;
+    if (open) this.prepareFX();
     this.close = false;
     this.display(this.state, true, this.reduced);
   }
@@ -199,6 +228,7 @@ export class ComicStage {
 
   preview(code, ultimate, skill, playSounds) {
     this.close = false;
+    this.prepareFX();
     const hero = this.state.units[0];
     const units = [{code: hero.code, side: 'left'}, {code: hero.code === 'tusk' ? 'lina' : 'tusk', side: 'right'}];
     const move = previewMove(units, code, skill, ultimate);
@@ -207,17 +237,21 @@ export class ComicStage {
 
   anticipate(intent) {
     if (intent?.style === this.intent?.style && intent?.side === this.intent?.side) return;
-    this.intent = intent && {...intent, start: performance.now()};
+    this.intent = intent;
+    this.dirty = true;
     this.requestFrame();
   }
 
   play(action) {
     this.action = action;
+    this.dirty = true;
     this.requestFrame();
   }
 
   stop() {
     this.action = null;
+    this.dirty = true;
+    this.fx?.clear();
     this.requestFrame();
   }
 
@@ -235,6 +269,9 @@ export class ComicStage {
     const {mode, units} = this.state;
     let elapsed = 0;
     if (this.action) {
+      // User-triggered previews can wait for the first download. Live turns
+      // always follow the combat clock, even on an unavailable renderer.
+      if (this.action.units && this.fx?.gl && !this.fx.ready && !this.fx.disposed && !this.fx.gl.isContextLost()) return;
       const {move, tempo, playSounds} = this.action;
       if (this.action.start == null) {
         this.action.start = now;
@@ -243,31 +280,44 @@ export class ComicStage {
       // A still panel lets players inspect a skill with motion disabled.
       elapsed = this.reduced ? move.contact + .22 * move.recovery : Math.max(0, (now - this.action.start) / tempo);
     }
-    const arrival = this.state.entering?.length && !this.reduced && !this.action;
-    const duration = arrival ? this.state.arrivalDuration : mode === 'triumph' ? 860 : 348;
+    if (this.action && elapsed >= this.action.move.duration) this.stop();
+    if (this.combat || this.action) {
+      const move = this.action?.move;
+      const after = move && elapsed >= move.contact;
+      if (this.dirty || this.after !== after) {
+        this.after = after;
+        this.dirty = false;
+        if (mode === 'battle' || this.inspecting) {
+          const cast = this.action?.units || units;
+          const snapshot = after ? move.event.after : move?.event.before;
+          const subjects = snapshot ? cast.map(u => ({...u, ...snapshot[u.side]})) : cast;
+          duel(this.ink, this.images, subjects, {
+            victory: !move && this.state.victory, intent: !move && this.intent,
+            marks: this.state.marks, vista: vistas[this.state.tier] || 'caldera'
+          });
+        } else if (!this.combat) {
+          story(this.ink, this.images, this.state, 0, 1, 0, false, this.pose);
+        }
+      }
+      if (move) {
+        this.fx?.draw(move, elapsed, this.canvas.width, this.canvas.height);
+        if (!this.reduced) this.requestFrame();
+      } else this.fx?.clear();
+      this.el.classList.add('is-rendered');
+      return;
+    }
+    const duration = mode === 'triumph' ? 860 : 348;
     const age = this.reduced ? 1 : clamp((now - this.entered) / duration);
     const time = this.reduced ? 0 : now / 1000;
     // Let resting illustrations breathe at a lower frame rate. Full frame
-    // rate is reserved for a turn or a page transition.
+    // rate is reserved for 3D action.
     if (mode !== 'rival' && !this.action && !this.reduced && age >= 1 && now - this.lastPaint < 48) {
       this.requestFrame();
       return;
     }
     this.lastPaint = now;
-    if (this.action && elapsed >= this.action.move.duration) this.action = null;
     this.pan = this.reduced ? 0 : this.pan + (this.shift - this.pan) * .2;
-    if (mode === 'battle' || (this.inspecting && this.action)) {
-      const ready = !this.action && !this.state.victory && this.intent;
-      const pulse = ready && !this.reduced ? env(now - ready.start, 0, 135, 225, 760) : 0;
-      const intent = ready && {...ready, pulse, weight: .53 + pulse * .47};
-      duel(this.ink, this.images, this.action?.units || units, time, this.action?.move, elapsed,
-        this.state.victory, {shift: this.pan || 0, intent, tier: this.state.tier, marks: this.state.marks,
-          entering: arrival && age < 1 ? this.state.entering : null, age,
-          vista: vistas[this.state.tier] || 'caldera'});
-    } else {
-      story(this.ink, this.images, this.state, time, age, this.pan, this.close,
-        this.action && {move: this.action.move, elapsed}, this.pose);
-    }
+    story(this.ink, this.images, this.state, time, age, this.pan, this.close, this.pose);
     if (!this.el.classList.contains('is-rendered')) this.el.classList.add('is-rendered');
     // The posters drift on the compositor. Only redraw their paint when resized.
     if (!this.reduced && mode !== 'rival') this.requestFrame();
@@ -283,6 +333,7 @@ export class ComicStage {
     this.pointerSurface.removeEventListener('pointerleave', this.pointer);
     this.gallery?.removeEventListener('click', this.selectPose);
     this.book?.destroy();
+    this.fx?.dispose();
     this.images.clear();
     this.canvas.remove();
   }

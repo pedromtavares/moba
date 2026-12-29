@@ -345,10 +345,7 @@ defmodule MobaWeb.V2.BattleLive do
   def initial_turn(battle, match_battles) do
     first = hd(battle.turns)
 
-    initial = %{
-      attacker: starting_battler(first.attacker),
-      defender: starting_battler(first.defender)
-    }
+    initial = CombatScene.opening_turn(first)
 
     # Older match turns predate stored starting resources; recover the winner's
     # carried-over health and energy from the preceding match battle.
@@ -377,10 +374,6 @@ defmodule MobaWeb.V2.BattleLive do
     else
       initial
     end
-  end
-
-  defp starting_battler(hero) do
-    %{hero | current_hp: hero.starting_hp || hero.total_hp, current_mp: hero.starting_mp || hero.total_mp}
   end
 
   defp previous_resource(hero, previous_hero, :health) do

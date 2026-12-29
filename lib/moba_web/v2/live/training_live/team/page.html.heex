@@ -22,6 +22,15 @@
   <main
     :if={@run}
     id="team-training-page"
+    phx-hook="OnboardingTraining"
+    data-onboarding-team={
+      if is_nil(@record.user_id) && @run[:first_team] && @run.phase == :playing && @run.turn in [1, 2], do: @record.id
+    }
+    data-onboarding-stage={if @run.turn == 1, do: "training_viewed", else: "training_returned"}
+    phx-mounted={
+      if @upgrade_skills && @selected.hero.skill_levels_available > 0,
+        do: JS.dispatch("team:prepare-hero", to: "#team-hero-panel-#{@selected.id}")
+    }
     class={[
       "training",
       "team-training",

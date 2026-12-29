@@ -69,6 +69,7 @@ defmodule MobaWeb.Router do
     pipe_through [:browser]
 
     post "/start", GameController, :create
+    post "/onboarding/events", OnboardingController, :create
   end
 
   # The cinematic design is the default on canonical game routes.
@@ -126,6 +127,8 @@ defmodule MobaWeb.Router do
 
     get "/mixer", Admin.MixerController, :index
     put "/mixer", Admin.MixerController, :update
+
+    get "/onboarding", Admin.OnboardingController, :index
 
     live_dashboard "/dashboard", metrics: MobaWeb.Telemetry, ecto_repos: [Moba.Repo]
 

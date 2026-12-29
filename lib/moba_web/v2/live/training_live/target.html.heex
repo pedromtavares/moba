@@ -1,5 +1,6 @@
 <% defender = @target.defender
 reward = Map.get(assigns, :reward) || Moba.pve_battle_rewards(@target.difficulty, @current_hero.pve_tier)
+xp = Map.get(assigns, :xp_reward, reward)
 difficulty = difficulty_label(@target.difficulty)
 available = @current_hero.pve_current_turns > 0 %>
 <article
@@ -53,11 +54,17 @@ available = @current_hero.pve_current_turns > 0 %>
     data-toggle="tooltip"
     tabindex="0"
     title={
-      TrainingComponents.target_rewards_tooltip(reward, difficulty, @target.difficulty, Map.get(assigns, :reward_mode))
+      TrainingComponents.target_rewards_tooltip(
+        reward,
+        difficulty,
+        @target.difficulty,
+        Map.get(assigns, :reward_mode),
+        xp
+      )
     }
   >
     <span><.icon name="game-gold" />+{reward}<span class="sr-only"> Gold</span></span>
-    <span><.icon name="game-xp" />+{reward}<span class="sr-only"> XP</span></span>
+    <span><.icon name="game-xp" />+{xp}<span class="sr-only"> XP</span></span>
   </div>
   <div class="rival-action">
     <span

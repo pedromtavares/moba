@@ -35,6 +35,7 @@
     }
     .book-strips { position: relative; }
     canvas { display: block; width: 100%; height: auto; }
+    .combat-models { position: absolute; inset: 0; height: 100%; pointer-events: none; }
     [data-panels] {
       position: absolute; inset: 0;
       button {

@@ -222,6 +222,7 @@
         targets={@run.targets[@run.selected]}
         current_hero={@selected.hero}
         reward={target.reward}
+        xp_reward={TeamTraining.target_xp(@run, target.reward)}
         reward_mode={@run.reward_mode}
         hero_id={@selected.id}
         opening_target={target.id == @opening_target}

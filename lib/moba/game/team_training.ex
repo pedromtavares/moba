@@ -179,6 +179,20 @@ defmodule Moba.Game.TeamTraining do
   def boss_preview(_), do: nil
   def farm_reward(difficulty, tier), do: @reward_multiplier * Moba.pve_battle_rewards(difficulty, tier)
 
+  def onboarding?(%{first_team: true, pve_tier: 0}), do: true
+  def onboarding?(_), do: false
+
+  # Losing a target refunds the turn. The first *win* still earns the bonus.
+  def opening_reward_pending?(run) do
+    onboarding?(run) && !run[:opening_reward_used] && Enum.all?(team(run), &(&1.hero.total_xp_farm == 0))
+  end
+
+  def target_xp(run, reward) do
+    if run.reward_mode == :shared && opening_reward_pending?(run),
+      do: max(reward, length(run.order) * Game.xp_to_next_hero_level(2)),
+      else: reward
+  end
+
   def buyback(%{phase: :playing} = run) do
     h = run.heroes[run.selected]
     price = Game.buyback_price(h.hero)
@@ -219,6 +233,7 @@ defmodule Moba.Game.TeamTraining do
       picks: run.picks,
       reward_mode: run.reward_mode,
       name: Map.get(run, :name),
+      opening_reward_used: !opening_reward_pending?(run),
       first_team: run.first_team
     })
     |> begin_run()
@@ -426,7 +441,9 @@ defmodule Moba.Game.TeamTraining do
     e = %{e | reward_mode: mode}
     recipients = if mode == :shared, do: run.order, else: [e.recipient]
 
-    rewards = if won, do: capped_rewards(heroes, recipients, run.order, e.reward), else: []
+    opening = won && e.kind == :farm && opening_reward_pending?(run)
+    xp_pool = if opening, do: target_xp(run, e.reward), else: e.reward
+    rewards = if won, do: capped_rewards(heroes, recipients, run.order, e.reward, xp_pool), else: []
 
     totals = %{
       gold: Enum.sum(Enum.map(rewards, fn {_, r} -> r.gold end)),
@@ -439,6 +456,28 @@ defmodule Moba.Game.TeamTraining do
       Enum.reduce(rewards, heroes, fn {id, reward}, heroes ->
         Map.update!(heroes, id, &Loadouts.grant_farm(&1, reward.gold, reward.xp, run.catalog))
       end)
+
+    # Freeze the actual grants for the result and for replays after further training.
+    e =
+      if opening do
+        progress =
+          for {id, reward} <- rewards do
+            before = run.heroes[id].hero
+            after_win = heroes[id].hero
+
+            %{
+              id: id,
+              xp: reward.xp,
+              from_level: before.level,
+              level: after_win.level,
+              points: after_win.skill_levels_available - before.skill_levels_available
+            }
+          end
+
+        Map.put(e, :first_victory, progress)
+      else
+        e
+      end
 
     heroes =
       Map.new(heroes, fn {id, h} ->
@@ -508,11 +547,11 @@ defmodule Moba.Game.TeamTraining do
     run |> sync_progress() |> refresh_targets(run.order)
   end
 
-  defp capped_rewards(heroes, recipients, order, amount) do
+  defp capped_rewards(heroes, recipients, order, gold_pool, xp_pool) do
     gold_capacity = Map.new(heroes, fn {id, h} -> {id, max(0, @max_gold_farm - h.hero.total_gold_farm)} end)
     xp_capacity = Map.new(heroes, fn {id, h} -> {id, Loadouts.xp_capacity(h)} end)
-    gold = distribute_reward(amount, recipients, gold_capacity, order, %{})
-    xp = distribute_reward(amount, recipients, xp_capacity, order, %{})
+    gold = distribute_reward(gold_pool, recipients, gold_capacity, order, %{})
+    xp = distribute_reward(xp_pool, recipients, xp_capacity, order, %{})
 
     for id <- order, Map.get(gold, id, 0) > 0 || Map.get(xp, id, 0) > 0 do
       {id, %{gold: Map.get(gold, id, 0), xp: Map.get(xp, id, 0)}}

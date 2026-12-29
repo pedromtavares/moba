@@ -265,6 +265,8 @@ On the first team a player starts training, each set of three targets and each l
 
 Team rewards are triple the solo amount for each resource. **Shared** splits a normal battle reward across all three heroes. **Focus** gives it to the hero who fought. League and Roshan rewards always split across the roster. Each team hero caps at level 30 and 30,000 earned gold. Excess XP and gold are redirected independently to other heroes with room. A level-30 hero can still fight league challenges, but can no longer start a normal target battle in either reward mode.
 
+On an Initiate’s first team, the first target victory guarantees at least one level-up. A shared Easy win pays 600 XP and 500 gold per hero, including a one-time 100 XP bonus. Medium and Focus wins already reach the level threshold and keep their normal rewards. A loss preserves the bonus. Replaying or restarting after a win cannot award it again.
+
 ### 3.3 League challenges
 
 | Training Rank | Highest available league |
@@ -696,6 +698,15 @@ Season 1v1 matchmakes against another account’s trained lineup and works while
 - Roster tabs switch heroes instantly with preloaded targets. Use **1–3** to switch heroes, **Q/W/E/R** to level skills, **F** to open or close the Shop, and **Left/Right** and **Space** to select and start a target battle.
 - In battle, **Space** attacks or continues from the result. **T** and **G** toggle automation where available.
 - Guest onboarding uses contextual arrows rather than tutorial screens. The first battles guide the player through all three hero tabs, and the finish flow points the player back to Base and registration.
+- After the opponent acts in the first Initiate battle, **Your turn** highlights the next available manual attack when playback ends. The first victory shows each rewarded hero’s XP and level change. **Upgrade skills** returns to training and focuses an available upgrade.
+
+### Onboarding analytics
+
+Admins can open **Onboarding** at `/admin/onboarding`. Today starts at midnight UTC. The 7-day and 30-day views include new teams by default. **Full 24h only** excludes teams still in their first day. Drop-offs always require a full day of observation.
+
+Each guest’s first started team counts once, including guests who later register. Draft visits use a separate random session identifier. A direct visit to `/start` can skip the landing page. Browser events are first-party observations, deduplicated across reconnects. A missing view or click can indicate a blocked or lost request.
+
+Saved turns establish the first and second battle outcomes. The report separates a visible next attack, a click, and a saved third turn. Older level-ups are inferred from saved victory rewards. Release, skill spends and browser observations start with the tracking release. No player names, email addresses or guest login keys are stored in the event table.
 
 ### Collection and Arena presentation
 

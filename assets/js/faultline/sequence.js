@@ -1,7 +1,7 @@
 import {direction} from './direction.js';
 import {stateSound, voices} from './mix.js';
 
-// The saved turn is the only source of outcomes. Both the canvas and the
+// The saved turn is the only source of outcomes. Both the renderer and the
 // mixer consume this timeline, in milliseconds at Fast speed.
 export const traps = new Set(['dream_coil', 'psionic_trap', 'remote_mines']);
 export const channels = new Set(['assassinate', 'illuminate', 'echo_stomp']);
@@ -45,38 +45,58 @@ export function previewMove(units, code, skill, ultimate, actor = 'left') {
 }
 
 export function sequence(event, units) {
-  const {actor, target, code, flag, signals = [], cues = []} = event;
+  const {actor, target, code, flag, signals = [], cues = [], itemCues = []} = event;
   const stunned = flag === 'Stunned';
   const charging = flag === 'Charging';
   const basic = code === 'basic_attack';
   const ultimate = event.ultimate && !stunned;
-  const cutIn = !stunned && !basic && !charging;
+  const casting = !basic && !charging;
   const lead = cues.some(cue => cue.phase === 'release') ? 128 : 0;
-  const contact = lead + (stunned ? 105 : ultimate ? 515 : cutIn ? 365 : 222);
+  const contact = lead + (stunned ? 105 : ultimate ? 515 : casting ? 365 : 222);
   const recovery = stunned ? 245 : ultimate ? 510 : 400;
   const hero = units.find(unit => unit.side === actor);
   const weapon = basicAttack(transformed(event.before[actor]) ? 'elder_dragon' : hero.code);
   const skill = basic ? weapon : code;
+  const shot = direction(event);
   const tracks = [];
   const sounds = [];
 
   // The first cast plants the trap. Only a saved release can detonate it.
+  const heals = cues.some(c => c.side === actor && c.code === 'shadow_word' && c.phase === 'heal');
   if (!stunned) {
-    const phase = charging ? 'charge' : traps.has(code) && !event.preview ? 'plant' : 'cast';
+    const phase = charging ? 'charge' : traps.has(code) && !event.preview ? 'plant' :
+      code === 'shadow_word' && heals ? 'heal' : 'cast';
     tracks.push({side: actor, code: skill, phase, time: contact, length: recovery});
     if (charging) {
       sounds.push(stateSound('charging', actor));
     } else if (!basic || (flag !== 'Miss' && flag !== 'Evaded')) {
-      sounds.push(...voices(skill, basic ? 'basic' : phase, weapon, actor, contact - (basic ? 42 : 27)));
+      sounds.push(...voices(skill, basic ? 'basic' : phase === 'heal' ? 'cast' : phase, weapon, actor, contact - (basic ? 42 : 27)));
     }
   }
   let step = 0;
   for (const cue of cues) {
+    if (cue.phase === 'heal') continue; // Modifies the primary or copied cast.
     if (cue.code === code && cue.side === actor && cue.phase !== 'release' && !stunned) continue;
     const delayed = cue.phase === 'release';
     const time = delayed ? 75 : contact + 26 + Math.min(step++, 3) * 41;
-    tracks.push({...cue, time, length: delayed ? 285 : recovery * .64});
-    sounds.push(...voices(cue.code, cue.phase, weapon, cue.side, time));
+    const clip = cue.phase === 'repeat' && cue.code === 'shadow_word' && heals ? 'shadow_word_heal' : cue.code;
+    tracks.push({...cue, code: clip, time, length: delayed ? 285 : Math.min(recovery * .64, contact + recovery - time)});
+    sounds.push(...voices(cue.code, cue.phase === 'restore' ? 'pulse' : cue.phase, weapon, cue.side, time));
+  }
+  if (stunned) {
+    tracks.push({code: 'stunned', side: actor, phase: 'trigger', time: contact, length: recovery});
+  } else if (shot.evaded && !cues.some(c => c.code === 'phase_shift')) {
+    tracks.push({code: 'evade', side: target, phase: 'trigger', time: contact - 48, length: recovery * .7});
+  } else if (shot.blocked && !cues.some(c => c.code === 'boss_spell_block')) {
+    tracks.push({code: 'guard', side: target, phase: 'trigger', time: contact, length: recovery * .7});
+  }
+  // Active slots cast before the strike. Defensive gear and successful
+  // passives answer at contact. Reserve lanes across both sides, so an
+  // incoming Dagon ray and the defender's shield never share an origin.
+  for (const [slot, cue] of itemCues.entries()) {
+    const delay = Math.min(slot, 4) * 34;
+    const time = cue.phase === 'active' ? Math.max(78, contact * .53 + delay) : contact + delay;
+    tracks.push({...cue, slot, time, length: Math.min(292, contact + recovery - time)});
   }
   let offset = 0;
   for (const {code: status, side} of signals) {
@@ -86,11 +106,6 @@ export function sequence(event, units) {
     sounds.push(stateSound(status, side, time));
   }
 
-  const landed = event.after[target].hp < event.before[target].hp;
-  const clash = landed && (
-    (code === 'laguna_blade' && hero.code === 'lina' && units.some(unit => unit.code === 'tusk')) ||
-    (code === 'walrus_punch' && hero.code === 'tusk' && units.some(unit => unit.code === 'lina'))
-  );
-  return {event, shot: direction(event), actor, target, stunned, charging, basic, ultimate, cutIn, lead, contact,
-    recovery, duration: contact + recovery, tracks, sounds, clash};
+  return {event, shot, actor, target, stunned, charging, basic, ultimate, lead, contact,
+    recovery, duration: contact + recovery, tracks, sounds};
 }

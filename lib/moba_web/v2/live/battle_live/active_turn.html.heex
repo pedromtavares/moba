@@ -19,6 +19,9 @@
         <span class="loading-text">
           <% verb = if Map.get(assigns, :controls_disabled, false), do: "Resolving…", else: "Attack with" %>
           <%= if training? do %>
+            <span :if={assigns[:your_turn_cue]} id="training-your-turn" role="status" phx-hook="YourTurn">
+              <.icon name="game-swords" /> Your turn
+            </span>
             <span class="attack-verb">{verb}</span>
             <span :if={Map.get(assigns, :controls_disabled, false)} class="step-idle">Reading turn</span>
           <% else %>

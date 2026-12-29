@@ -247,7 +247,6 @@
       border: 0; border-radius: 0; text-shadow: none; font-size: 15px; line-height: 1.1;
       clip-path: polygon(4% 0,100% 0,96% 100%,0 100%);
       box-shadow: inset 0 2px #fff3cebe,inset 0 -4px #a24b2080;
-      transition: filter .15s, transform .15s;
       .loading-text {
         width: 100%; display: grid; justify-items: center;
         grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 2px 8px;
@@ -311,17 +310,6 @@
     }
   }
 }
-@media(prefers-reduced-motion: no-preference) {
-  .game-page #battle-page:has(#training-field) #battle-bar .battle-active-turn {
-    .img-container { transition: transform .17s ease; }
-    .img-container:has(.current-skill,.current-item) { transform: translateY(-2px); }
-    @media(hover: hover) {
-      .img-container:has(.can-use:hover) { transform: translateY(-4px); }
-    }
-  }
-}
-
-
 // Results stay in the LiveView-owned bar. Let it share a grid cell with
 // the painted stage so the same controls work for clicks, Space and replay.
 .game-page #battle-page:has(#training-field):has(.is-stage-victory) {
@@ -424,7 +412,6 @@
       border: 0; border-radius: 0; text-shadow: none;
       box-shadow: inset 0 2px #fff8d6,inset 0 -4px #95492cc9;
       clip-path: polygon(4% 0,100% 0,96% 100%,0 100%);
-      transition: filter .2s, transform .2s;
       kbd { background: #34201a; color: #ffeab4; font-size: .6em; }
       &:hover, &:focus-visible { transform: translateY(-2px); filter: brightness(1.12); box-shadow: inset 0 0 0 4px #fff6d2; }
       &:active { transform: translateY(1px); }
@@ -544,22 +531,6 @@
   }
 }
 
-@media(prefers-reduced-motion: no-preference) {
-  .game-page #battle-page:has(#training-field) #battle-bar .is-stage-victory {
-    .victory-crest { animation: completion-emblem .48s ease-out both; }
-    .victory-crest::after { animation: victory-glint 6s .45s ease-in-out infinite both; }
-    h3 { animation: victory-lettering .42s .07s cubic-bezier(.18,.82,.24,1.08) both; }
-    .league-challenge-steps { animation: training-reveal .34s .17s ease-out backwards; }
-  }
-}
-@keyframes victory-lettering {
-  from { opacity: 0; transform: skew(-14deg) rotate(-6deg) translateX(-6%) scale(1.21); }
-}
-@keyframes victory-glint {
-  0%, 25%, 100% { opacity: 0; transform: scale(.25); }
-  9% { opacity: 1; transform: scale(1.12) rotate(13deg); }
-}
-
 // The league award takes the field only once the final hit has played.
 // Replay opens the full-sized fight again until the sequence finishes.
 .game-page #battle-page:has(#training-field):has(.league-outcome.is-promoted) {
@@ -639,11 +610,6 @@
         background: radial-gradient(ellipse at 50% 31%,#ffdf9140,transparent 50%),
           linear-gradient(0deg,#080f1c 0%,#090f1cf5 7%,#091120a8 27%,transparent 62%),
           linear-gradient(90deg, #0a121b44,transparent 21% 79%, #0a121b44);
-      }
-      i {
-        position: absolute; left: calc(8% * var(--leaf)); top: 61%; z-index: 1;
-        width: clamp(8px,1vw,20px); height: clamp(4px,.57vw,11px);
-        background: linear-gradient(160deg,#fff2ac 38%,#ffbf42 53%); border-radius: 100% 0; opacity: 0;
       }
     }
     .summit-crest {
@@ -744,27 +710,3 @@
     }
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .game-page #battle-page:has(#training-field) .league-outcome.is-promoted {
-    .summit-sky img { animation: summit-dawn 1.15s ease-out both; }
-    .summit-sky i { animation: summit-drift 13s calc(var(--leaf) * -3.4s) linear infinite; }
-    .summit-crest svg { animation: summit-wings .86s cubic-bezier(.17,.81,.25,1.07) both; }
-    .summit-crest::after { animation: summit-glint 5.4s .5s ease-out infinite both; }
-    #league-promoted-emblem { animation: completion-emblem .7s cubic-bezier(.2,.8,.2,1) both; }
-    .league-outcome-heading h3 { animation: summit-type .55s .14s ease-out both; }
-    .league-promotion-rewards,.team-result-spoils { animation: training-reveal .48s .29s ease-out backwards; }
-  }
-}
-@keyframes summit-wings { from { transform: scaleX(.25); opacity: 0; } }
-@keyframes summit-type { from { opacity: 0; transform: translateY(15px) rotate(-5deg) scale(1.14); } }
-@keyframes summit-glint {
-  0%, 22%, 100% { opacity: 0; transform: rotate(-30deg) scale(.3); }
-  8% { opacity: 1; transform: rotate(0) scale(.92); }
-}
-@keyframes summit-drift {
-  0% { opacity: 0; transform: translate(-8vw,7svh) rotate(-32deg); }
-  34%,68% { opacity: .92; }
-  58% { transform: translate(1vw,-18svh) rotate(100deg) scaleX(.5); }
-  100% { opacity: 0; transform: translate(8vw,-40svh) rotate(260deg); }
-}
-@keyframes summit-dawn { from { filter: brightness(1.48); transform: translateY(5%); } }

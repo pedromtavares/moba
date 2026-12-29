@@ -17,6 +17,7 @@ import {initGameConfirmations} from "./game_feedback";
 import {initTooltips, hideTooltips} from "./tooltips";
 import {initAnalytics} from "./analytics";
 import {initLanding} from "./landing";
+import {observe, OnboardingBattle, OnboardingTraining, YourTurn} from "./onboarding";
 import {initReturnInvitation} from "./return_invitation";
 import {initGameFullscreen} from "./game_fullscreen";
 import {initTrainingControls} from "./training_controls";
@@ -26,7 +27,7 @@ import {initActionLoading} from "./action_loading";
 const landing = document.getElementById("landing-page");
 const mixer = document.getElementById("sound-mixer");
 if (mixer) import('./mixer').then(({initMixer}) => initMixer(mixer));
-if (landing) initLanding(landing, Hooks.InvokeStage);
+if (landing) initLanding(landing, Hooks.InvokeStage, observe);
 
 initGameConfirmations();
 initAnalytics();
@@ -60,7 +61,7 @@ window.addEventListener("phx:page-loading-stop", () => {
 if (!landing && !mixer) {
   const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content");
   const liveSocket = new LiveSocket("/live", Socket, {
-    hooks: {...Hooks, Formation, CommunityPager, ListingPager: {...ListingPager, hideTooltips}},
+    hooks: {...Hooks, Formation, CommunityPager, OnboardingTraining, OnboardingBattle, YourTurn, ListingPager: {...ListingPager, hideTooltips}},
     params: {_csrf_token: csrfToken}
   });
   liveSocket.connect();

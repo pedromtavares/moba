@@ -9,22 +9,25 @@ import {direction, scars} from './faultline/direction.js';
 import {condition} from './faultline/imprints.js';
 import {inkPoster} from './faultline/landing.js';
 import {updateTotals} from './landing.js';
-import {drawTrack, moves} from './faultline/effects.js';
+import {Batches, loadReel, unpack} from './faultline/reel.js';
 import {createInk} from './faultline/ink.js';
-import {contactPose} from './faultline/lighting.js';
 import {lights} from './faultline/palette.js';
 import {ComicStage} from './faultline/scene.js';
+import {BattleBook} from './faultline/book.js';
 import {composePage, printPage, caption} from './faultline/print.js';
 import {explainTurn, healthMark, TurnReader} from './faultline/reader.js';
 import {basicAttack, channels, previewMove, sequence, statusNames, traps} from './faultline/sequence.js';
 import {story} from './faultline/story.js';
 
 const catalog = JSON.parse(await readFile(new URL('../../priv/repo/seed_catalog.json', import.meta.url)));
+const raw = await readFile(new URL('../static/assets/combat/duel.fxb', import.meta.url));
+const reel = unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+const moves = reel.clips;
 const skills = catalog.skills.filter(skill => skill.level === 1);
 const art = new URL('../static/images/faultline/', import.meta.url);
 const audio = new URL('../static/assets/faultline/', import.meta.url);
 const units = [{side: 'left', code: 'lina'}, {side: 'right', code: 'tusk'}];
-const images = new Map([...Object.keys(faces), 'places', 'clash', 'ascent'].map(code =>
+const images = new Map([...Object.keys(faces), 'places', 'ascent'].map(code =>
   [code, {naturalWidth: 1536, naturalHeight: 1024}]));
 
 function turn(code, extra = {}) {
@@ -89,29 +92,45 @@ test('every skill, weapon and resolved status has a playable, distinct cue', asy
   assert.equal(recorded.size, clips.size);
 });
 
-test('every move carries its own palette, angle and motion through the illustrations', () => {
-  assert.deepEqual(Object.keys(lights).sort(), Object.keys(moves).sort());
-  const signatures = new Set();
+test('the still illustrations use the skill and weapon palettes', () => {
+  for (const {code} of skills) assert.ok(lights[code], code);
   for (const [code, light] of Object.entries(lights)) {
     assert.match(light.key, /^#[a-f0-9]{6}$/, code);
     assert.match(light.rim, /^#[a-f0-9]{6}$/, code);
-    assert.ok(Number.isFinite(light.cut), code);
-    assert.ok(['aura', 'slice', 'lift', 'slam', 'echo', 'ray', 'tether'].includes(light.motion), code);
-    signatures.add(JSON.stringify(light));
   }
-  assert.equal(signatures.size, Object.keys(moves).length);
 });
 
-test('landed attacks hold briefly at contact and always finish on the original clock', () => {
-  for (const ultimate of [false, true]) {
-    assert.equal(contactPose(0, true, ultimate), contactPose(.06, true, ultimate));
-    assert.equal(contactPose(-.4, true, ultimate), -.4);
-    assert.equal(contactPose(.06, false, ultimate), .06);
-    const frames = Array.from({length: 101}, (_, index) => contactPose(index / 100, true, ultimate));
-    assert.ok(frames.every((p, i) => i === 0 || p >= frames[i - 1]));
-    assert.equal(frames.at(-1), 1);
+test('combat can retry a failed preload and shares the download with previews and replays', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(raw));
+  fetch.mock.mockImplementationOnce(async () => new Response(null, {status: 503}));
+  await assert.rejects(loadReel('low'), /unavailable/);
+  const loading = loadReel('low');
+  assert.equal(loadReel(), loading);
+  const ready = await loading;
+  assert.ok(ready.clips.omnislash && ready.clips.vanguard);
+  assert.equal(await loadReel(), ready);
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test('the Blender reel covers each cast and item with valid indexed 3D geometry', () => {
+  for (const code of [...channels].map(c => c + '_charge')) assert.ok(moves[code], code);
+  for (const code of traps) assert.ok(moves[code + '_plant'] && moves[code + '_release'], code);
+  for (const item of catalog.items) assert.ok(moves[item.code], item.code);
+  for (const [start, count] of Object.values(reel.models)) {
+    assert.ok(count > 0 && count % 3 === 0 && start + count <= reel.indices.length);
   }
-  assert.ok(contactPose(.10, true, true) < contactPose(.10, true, false));
+  for (const index of reel.indices) assert.ok(index * 10 < reel.vertices.byteLength);
+  const signatures = new Set();
+  for (const [code, clip] of Object.entries(moves)) {
+    const signature = JSON.stringify(clip.parts);
+    assert.ok(!signatures.has(signature), code);
+    signatures.add(signature);
+    for (const [model, anchor, , keys] of clip.parts) {
+      assert.ok(reel.models[model] && ['a', 't', 'b', 'w'].includes(anchor), code);
+      assert.ok(keys.length >= 2, code);
+      for (let i = 1; i < keys.length; ++i) assert.ok(keys[i][0] > keys[i-1][0], code + ' ' + model);
+    }
+  }
 });
 
 test('the viewer demonstrates control effects and keeps wards from striking the other hero', () => {
@@ -124,6 +143,20 @@ test('the viewer demonstrates control effects and keeps wards from striking the 
   assert.equal(ward.after.right.hp, ward.before.right.hp);
   assert.deepEqual(ward.signals, []);
   assert.deepEqual(sequence(turn('walrus_punch'), units).sounds.map(s => s.name), ['walrus_punch']);
+});
+
+test('Shadow Word uses its resolved buff, including at full health and on copied spells', () => {
+  const cue = {side: 'left', code: 'shadow_word', phase: 'heal'};
+  const hp = turn().before;
+  const heal = sequence(turn('shadow_word', {cues: [cue], after: hp}), units);
+  assert.deepEqual(heal.tracks.map(t => t.phase), ['heal']);
+  const curse = sequence(turn('shadow_word', {after: {...hp, left: {hp: hp.left.hp + 8}}}), units);
+  assert.equal(curse.tracks[0].phase, 'cast');
+  const copy = sequence(turn('rearm', {cues: [{...cue, phase: 'repeat'}, cue]}), units);
+  assert.deepEqual(copy.tracks.map(t => t.code), ['rearm', 'shadow_word_heal']);
+  assert.equal(copy.sounds.at(-1).name, 'shadow_word');
+  for (const name of ['doom_pulse', 'pulse_nova_pulse', 'elder_dragon_form_pulse', 'fury_swipes_pulse',
+    'shadow_word_restore', 'shadow_word_pulse', 'rupture_trigger']) assert.ok(moves[name], name);
 });
 
 test('charges, detonations, passives and disables follow resolved events on the correct side', () => {
@@ -139,7 +172,7 @@ test('charges, detonations, passives and disables follow resolved events on the 
     assert.ok(release.tracks.some(t => t.code === code && t.time < release.contact));
   }
   const blocked = sequence(turn('assassinate', {flag: 'Stunned', signals: [{side: 'left', code: 'interrupted'}]}), units);
-  assert.deepEqual(blocked.tracks, []);
+  assert.deepEqual(blocked.tracks.map(t => [t.code, t.side]), [['stunned', 'left']]);
   assert.deepEqual(blocked.sounds.map(s => s.name), ['interrupted']);
   const reflected = sequence(turn('basic_attack', {cues: [{code: 'rupture', side: 'right', phase: 'trigger'}],
     signals: [{side: 'right', code: 'silenced'}, {side: 'left', code: 'disarmed'}]}), units);
@@ -147,12 +180,15 @@ test('charges, detonations, passives and disables follow resolved events on the 
     ['magic', 'left'], ['magic', 'right'], ['magic', 'left'], ['silenced', 'right'], ['disarmed', 'left']
   ]);
   assert.equal(reflected.sounds[2].time - reflected.sounds[1].time, 128);
-  assert.equal(sequence(turn('laguna_blade'), units).clash, true);
-  assert.equal(sequence(turn('laguna_blade', {after: turn().before}), units).clash, false);
+  for (const flag of ['Evaded', 'Miss', 'Guarded']) {
+    const defended = sequence(turn('laguna_blade', {flag, after: turn().before}), units);
+    const response = defended.tracks[1];
+    assert.equal(response.code, flag === 'Guarded' ? 'guard' : 'evade');
+    assert.equal(response.side, 'right');
+  }
 });
 
-// A drawing probe catches missing primitives, invalid transforms and mismatched
-// save/restore calls in even the rarely played skills without requiring WebGL.
+// Check geometry and the save/restore stack of static paintings and noncombat scenes.
 function drawing(width, height) {
   let depth = 0;
   const check = (...args) => {
@@ -170,41 +206,43 @@ function drawing(width, height) {
   return {ink: createInk(ctx, width, height), depth: () => depth};
 }
 
-test('impact drawings are repeatable, mirrored, and stop at a guard or the end of the track', () => {
-  const render = (code, {phase = 'cast', side = 'left', flag, intercepted, p = .2} = {}) => {
-    const {ink, depth} = drawing(900, 420);
-    const marks = [];
-    for (const op of ['moveTo', 'lineTo', 'arc', 'rect', 'scale', 'translate']) {
-      ink.ctx[op] = (...args) => marks.push([op, ...args]);
-    }
-    const event = turn(code, {flag, actor: side, target: side === 'left' ? 'right' : 'left'});
-    if (intercepted) event.cues = [{code: intercepted, side: event.target, phase: 'trigger'}];
-    if (flag || intercepted || phase === 'plant') event.after = event.before;
-    drawTrack(ink, {side, phase, code, time: 300, length: 400}, 300 + 400 * p, sequence(event, units));
-    assert.equal(depth(), 0);
-    return marks;
+test('a 3D hit can be scrubbed, mirrored and cleared without replaying previous frames', () => {
+  const batch = new Batches(reel);
+  const draw = (actor, elapsed) => {
+    const target = actor === 'left' ? 'right' : 'left';
+    const move = sequence(turn('omnislash', {actor, target, ultimate: true}), units);
+    batch.sample(move, elapsed ?? move.duration, 2);
+    return batch.groups.filter(g => g.size).map(g => Array.from(g.data.subarray(0, g.size * 20)));
   };
+  const hit = draw('left', 547);
+  assert.ok(hit.length > 1);
+  const other = draw('right', 547);
+  assert.equal(other.length, hit.length);
+  hit.forEach((values, i) => {
+    for (let j = 0; j < values.length; j += 20) {
+      assert.equal(values[j], -other[i][j]);
+      assert.equal(values[j+7], -other[i][j+7]);
+      assert.deepEqual(values.slice(j+1, j+7), other[i].slice(j+1, j+7));
+    }
+  });
+  assert.deepEqual(draw('right'), []);
+  assert.deepEqual(draw('left', 547), hit);
+});
 
-  const hit = render('walrus_punch');
-  assert.ok(hit.length > 0);
-  assert.deepEqual(hit, render('walrus_punch'));
-  assert.notDeepEqual(hit, render('walrus_punch', {p: .5}));
-  assert.deepEqual(render('walrus_punch', {side: 'right'}).slice(0, 2), [['translate', 900, 0], ['scale', -1, 1]]);
-  const guard = render('walrus_punch', {flag: 'Guarded'});
-  assert.deepEqual(guard, render('walrus_punch', {intercepted: 'boss_spell_block'}));
-  assert.ok(guard.some(([op, x, y, width, height]) =>
-    op === 'rect' && x === 0 && y === 0 && width > 450 && width < 630 && height === 420));
-  const dodge = render('walrus_punch', {flag: 'Miss'});
-  assert.notDeepEqual(hit, dodge);
-  assert.deepEqual(dodge, render('walrus_punch', {flag: 'Evaded'}));
-  assert.deepEqual(dodge, render('walrus_punch', {intercepted: 'phase_shift'}));
-  assert.deepEqual(render('walrus_punch', {p: 1.01}), []);
-  for (const code of traps) {
-    const plant = render(code, {phase: 'plant'});
-    const release = render(code, {phase: 'release'});
-    assert.ok(plant.length && release.length);
-    assert.notDeepEqual(plant, release);
-  }
+test('only the used items accompany a turn, with room for multiple triggers and a defending item', () => {
+  const itemCues = [
+    {side: 'left', code: 'dagon', phase: 'active'},
+    {side: 'left', code: 'maelstrom', phase: 'passive'},
+    {side: 'right', code: 'vanguard', phase: 'passive'}
+  ];
+  const move = sequence(turn('basic_attack', {itemCues}), units);
+  const items = move.tracks.filter(t => t.slot != null);
+  assert.deepEqual(items.map(({code, side}) => [code, side]), itemCues.map(({code, side}) => [code, side]));
+  assert.equal(new Set(items.map(t => t.slot)).size, items.length);
+  assert.ok(items[0].time < move.contact);
+  assert.ok(items.slice(1).every(t => t.time >= move.contact));
+  assert.ok(items.every(t => t.time + t.length <= move.duration));
+  assert.equal(sequence(turn('basic_attack'), units).tracks.length, 1);
 });
 
 test('Ink leads from the cover through a single hero to three portraits in pick order', () => {
@@ -274,13 +312,12 @@ test('the victory landscape only replaces the opponent after the last blow', () 
   const {ink, depth} = drawing(1440, 680);
   const drawn = new Set();
   ink.ctx.drawImage = image => drawn.add(image);
-  const move = sequence(turn('basic_attack'), units);
-  duel(ink, images, units, 1, move, move.contact, true);
+  duel(ink, images, units);
   assert.ok(drawn.has(images.get('tusk')));
   assert.ok(!drawn.has(images.get('ascent')));
 
   drawn.clear();
-  duel(ink, images, units, 2, null, 0, true);
+  duel(ink, images, units, {victory: true});
   assert.ok(drawn.has(images.get('lina')));
   assert.ok(drawn.has(images.get('ascent')));
   assert.ok(!drawn.has(images.get('tusk')));
@@ -288,23 +325,29 @@ test('the victory landscape only replaces the opponent after the last blow', () 
 });
 
 test('both sides can draw every skill and the other training screens on narrow and wide panels', () => {
+  const batch = new Batches(reel);
   for (const [width, height] of [[390, 451], [1420, 490]]) {
     const {ink, depth} = drawing(width, height);
-    duel(ink, images, units, 0);
+    duel(ink, images, units);
     const statuses = {stunned: true, silenced: true, disarmed: true};
-    duel(ink, images, units.map(unit => ({...unit, hp: 75, statuses})), .5);
+    duel(ink, images, units.map(unit => ({...unit, hp: 75, statuses})));
     assert.equal(depth(), 0);
-    for (const {code, name, ultimate} of skills) {
+    for (const {code, name, ultimate} of [...skills, ...catalog.items]) {
       for (const side of ['left', 'right']) {
         const target = side === 'left' ? 'right' : 'left';
         const event = turn(code, {skill: name, actor: side, target, ultimate,
           preview: true, signals: [{code: 'stunned', side: target}]});
         event.after = {...event.before, [target]: {hp: event.before[target].hp - event.damage}};
         const move = sequence(event, units);
+        let peak = 0;
         for (const p of [-.56, -.3, 0, .1, .16, .34, .6, .94]) {
-          duel(ink, images, units, 1, move, move.contact + p * move.recovery);
-          assert.equal(depth(), 0, code);
+          batch.sample(move, move.contact + p * move.recovery, width / height);
+          peak = Math.max(peak, batch.count);
+          for (const group of batch.groups) {
+            assert.ok(group.data.subarray(0, group.size * 20).every(Number.isFinite), code);
+          }
         }
+        assert.ok(peak, code);
       }
     }
     const box = {x: 0, y: 14, width: width / 2, height: height - 34};
@@ -316,6 +359,27 @@ test('both sides can draw every skill and the other training screens on narrow a
   }
 });
 
+test('duel effects stay above the higher of two independently wrapping loadouts', t => {
+  const previous = globalThis.window;
+  t.after(() => { globalThis.window = previous; });
+  globalThis.window = {devicePixelRatio: 1};
+  const rect = {top: 80, left: 10, width: 1280, height: 360};
+  const bar = top => ({getBoundingClientRect: () => ({top: rect.top + top})});
+  const stage = Object.assign(Object.create(ComicStage.prototype), {
+    el: {getBoundingClientRect: () => rect, closest: () => null},
+    canvas: {}, context: {setTransform() {}}, fx: {canvas: {style: {}}}, state: {}
+  });
+  for (const [width, height, left, right] of [[1280, 360, 152, 175], [364, 420, 163, 140], [1702, 488, 280, 280]]) {
+    Object.assign(rect, {width, height});
+    stage.vitals = [bar(left), bar(right)];
+    assert.ok(stage.measure());
+    const h = stage.canvas.height;
+    assert.equal(stage.fx.canvas.style.height, h + 'px');
+    assert.ok(h * .8 < Math.min(left, right));
+    assert.ok(h >= Math.min(left, right));
+  }
+});
+
 test('a reduced motion preview holds the strike on resize and plays its sound once', () => {
   const {ink} = drawing(390, 430);
   const panels = [];
@@ -324,13 +388,16 @@ test('a reduced motion preview holds the strike on resize and plays its sound on
   const stage = Object.assign(Object.create(ComicStage.prototype), {
     inspecting: true, reduced: true, images, ink,
     state: {mode: 'draft', units: [units[0]]},
-    el: {classList: {contains: () => true}},
+    canvas: {width: 390, height: 430},
+    fx: {draw(move, elapsed) { panels.push([move.event.code, elapsed]); }},
+    el: {classList: {add() {}}},
     requestFrame() {}
   });
   stage.preview('laguna_blade', true, 'Laguna Blade', (sounds, tempo, start) => plays.push([sounds[0].name, tempo, start]));
   stage.paint(200);
   const first = panels.splice(0);
   assert.ok(first.length > 1);
+  stage.dirty = true;
   stage.paint(5000);
   assert.deepEqual(panels, first);
   assert.deepEqual(plays, [['laguna_blade', 1, stage.action.move.contact]]);
@@ -466,6 +533,28 @@ test('every illustrated page follows action order and gives the finishing turn m
   }
 });
 
+test('book pages stay readable without a renderer and only offer replay when motion is available', t => {
+  const previous = globalThis.document;
+  t.after(() => { globalThis.document = previous; });
+  globalThis.document = {createElement: () => ({dataset: {}, style: {}, setAttribute(k, v) { this[k] = v; }})};
+  const canvas = {getContext: () => ({...drawing(900, 540).ink.ctx, setTransform() {}})};
+  const book = Object.assign(Object.create(BattleBook.prototype), {
+    canvas, paper: canvas, images, size: {matches: false}, index: 0, total: 1,
+    root: {querySelector: () => ({})}, play: {}, next: {}, prev: {},
+    hits: {replaceChildren(first) { this.first = first; }},
+    fx: {clear() {}, draw() { return false; }},
+    scene: {units: units.map(u => ({...u, avatar: u.code})), events: [turn('decay', {number: 1, summary: 'Decay'})]}
+  });
+  for (const [ready, tempo, replay] of [[false, 1, false], [true, 1, true], [true, 0, false]]) {
+    book.fx.ready = ready;
+    book.tempo = tempo;
+    book.print();
+    assert.equal(book.play.hidden, !replay);
+    assert.equal(book.hits.first.disabled, !replay);
+    assert.equal(book.hits.first['aria-label'], (replay ? 'Replay ' : '') + 'Turn 1. Decay');
+  }
+});
+
 test('step mode holds a confirmed action exactly once, and reading either log pauses the automatic reply', () => {
   const reader = Object.assign(Object.create(TurnReader.prototype), {
     stage:{scene:{finished:false}, el:{dataset:{}}}, stepping:true, prompt:{}, dialog:{}, next:{querySelector: () => ({})}
@@ -511,7 +600,7 @@ test('league skies and tactile cues ship with the training scene', async () => {
     const atlas = new Map(images).set(vista, {naturalWidth: 1536, naturalHeight: 336});
     const drawn = new Set();
     ink.ctx.drawImage = image => drawn.add(image);
-    duel(ink, atlas, units, 3, null, 0, true, {tier, vista, shift: 0});
+    duel(ink, atlas, units, {victory: true, vista});
     assert.ok(drawn.has(atlas.get(vista)));
     assert.equal(depth(), 0);
   }
@@ -557,30 +646,23 @@ test('barriers, silences, wounds and recovery follow the recorded side and expir
     assert.equal(strokes, 0);
     const before = {left:effects, right:{...units[1],hp:100,maxHp:100,barrier:'all'}};
     const event = turn('life_drain', {before, after:{left:{hp:70},right:{hp:33}}, number:1, ultimate:true});
-    const move = sequence(event, units);
-    for (const t of [0, .24, .78]) {
-      duel(ink, images, units, 3.2, move, move.contact + t * move.recovery, false, {shift:0, marks:scars([event])});
-    }
+    duel(ink, images, Object.values(before), {marks: scars([event])});
     assert.equal(depth(), 0);
   }
 });
 
-test('a fresh duel introduces only the incoming fighter and rolls the survivor’s marks forward', () => {
+test('a fresh duel rolls the survivor’s marks forward and keeps both guard poses static', () => {
   const carried = [{side:'left', number:4, code:'feast', deep:false}];
   const events = Array.from({length:6}, (_, i) => turn('basic_attack', {number: i + 1}));
   assert.deepEqual(scars(events, 1, carried), carried);
   assert.deepEqual(scars(events, 3, carried), [...carried, ...scars(events, 3)]);
   assert.deepEqual(scars(events, Infinity, carried), scars(events));
-  for (const side of ['left', 'right']) {
-    const {ink, depth} = drawing(1280, 450);
-    const closeups = [];
-    ink.ctx.drawImage = (image, sx, sy) => {
-      if (sx >= image.naturalWidth / 2 && sy >= image.naturalHeight / 2) closeups.push(image);
-    };
-    duel(ink, images, units, 1, null, 0, false, {shift:0, entering: [side], age:.34, marks:carried});
-    assert.deepEqual(closeups, [images.get(units.find(u => u.side === side).code)]);
-    assert.equal(depth(), 0);
-  }
+  const {ink, depth} = drawing(1280, 450);
+  const portraits = [];
+  ink.ctx.drawImage = image => portraits.push(image);
+  duel(ink, images, units, {marks: carried});
+  assert.deepEqual(portraits, units.map(u => images.get(u.code)));
+  assert.equal(depth(), 0);
 });
 
 test('a promotion paints all three winning heroes in order in both layouts', () => {
@@ -600,8 +682,6 @@ test('a promotion paints all three winning heroes in order in both layouts', () 
 
 test('the boss reaches across the gutter without obscuring the player at rest or after defeat', () => {
   const rivals = [units[0], {side:'right', code:'boss', hp:99}];
-  const move = sequence(turn('boss_slam', {actor:'right', target:'left',
-    after:{left:{hp:46}, right:{hp:99}}}), rivals);
   for (const [w, h] of [[1440, 490], [820, 462], [320, 290]]) {
     const {ink, depth} = drawing(w, h);
     let trace, arm;
@@ -613,13 +693,11 @@ test('the boss reaches across the gutter without obscuring the player at rest or
     ink.ctx.drawImage = img => {
       if (img === images.get('boss')) arm = trace;
     };
-    duel(ink, images, rivals, 1);
+    duel(ink, images, rivals);
     const reach = () => Math.min(...arm.filter((_, i) => i % 2 === 0)) / w;
     assert.ok(reach() > .3 && reach() < .5, 'raised arm stays clear of the other face');
-    duel(ink, images, rivals, 1, move, move.contact);
-    assert.ok(reach() < .3, 'the claw crosses to the other fighter on impact');
     arm = null;
-    duel(ink, images, rivals, 1, null, 0, true);
+    duel(ink, images, rivals, {victory: true});
     assert.equal(arm, null);
     assert.equal(depth(), 0);
   }

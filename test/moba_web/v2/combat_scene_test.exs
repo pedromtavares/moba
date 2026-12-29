@@ -76,6 +76,7 @@ defmodule MobaWeb.V2.CombatSceneTest do
     [attack, reply] = scene.events
     assert attack.actor == "left"
     assert attack.skill == "Basic Attack + Dagon"
+    assert attack.itemCues == [%{side: "left", code: "dagon", phase: :active}]
     assert attack.before["left"].hp == 900
     assert attack.after["left"].hp == 950
     assert attack.summary == "Champion used Basic Attack + Dagon · −300 HP"
@@ -88,7 +89,7 @@ defmodule MobaWeb.V2.CombatSceneTest do
     assert Enum.map(scene.units, & &1.hp) == [700, 510]
   end
 
-  test "training keeps each reaction with its caster even when the turn changes sides", %{
+  test "all battles keep each reaction with its caster even when the turn changes sides", %{
     battle: battle,
     initial: initial
   } do
@@ -126,7 +127,7 @@ defmodule MobaWeb.V2.CombatSceneTest do
 
     battle = %{battle | turns: [first, second]}
 
-    for mode <- ~w(pve league) do
+    for mode <- ~w(pve league duel) do
       scene = CombatScene.build(%{battle | type: mode}, initial, initial, %{id: 10})
       [setup, reply] = scene.events
       assert setup.after["right"].delayed == "remote_mines"
@@ -140,9 +141,49 @@ defmodule MobaWeb.V2.CombatSceneTest do
                %{side: "right", code: "fury_swipes", phase: :trigger}
              ]
     end
+  end
 
-    duel = CombatScene.build(battle, initial, initial, %{id: 10})
-    refute Enum.any?(duel.events, &Map.has_key?(&1, :cues))
+  test "item effects follow actual procs, including defensive reactions and delayed healing theft", %{
+    initial: initial,
+    battle: battle
+  } do
+    effect = fn code, key, value ->
+      %{"resource" => code, "key" => key, "value" => value, "priority" => 1}
+    end
+
+    slot =
+      %Item{code: "scythe_of_vyse", name: "Scythe", active: true, passive: true}
+      |> Map.put(:forged_epic, %Item{code: "maelstrom", name: "Maelstrom", active: false, passive: true})
+
+    attacker = %{
+      initial.defender
+      | effects: [
+          effect.("scythe_of_vyse", :turn_power, 10),
+          effect.("bloodstone", "hp_regen", -5),
+          Map.put(effect.("ring_of_tarrasque", "hp_regen", 4), "paused", true)
+        ]
+    }
+
+    defender = %{
+      initial.attacker
+      | effects: [
+          effect.("vanguard", "damage", -10),
+          effect.("diffusal_blade", "mp_burn", 4),
+          effect.("diffusal_blade", "damage", 10),
+          effect.("bloodstone", "hp_regen", 5),
+          Map.put(effect.("silver_edge", "hp_regen", -5), "resumed", true)
+        ]
+    }
+
+    turn = %Turn{number: 1, item: slot, attacker: attacker, defender: defender}
+    [event] = CombatScene.build(%{battle | turns: [turn]}, initial, initial, nil).events
+
+    assert event.itemCues == [
+             %{code: "scythe_of_vyse", side: "right", phase: :active},
+             %{code: "bloodstone", side: "left", phase: :passive},
+             %{code: "vanguard", side: "left", phase: :passive},
+             %{code: "diffusal_blade", side: "right", phase: :passive}
+           ]
   end
 
   test "training sounds resolved statuses once and distinguishes an interrupted charge", %{
@@ -201,6 +242,25 @@ defmodule MobaWeb.V2.CombatSceneTest do
     assert %{side: "right", code: "battle_trance", phase: :trigger} in cues
   end
 
+  test "Shadow Word separates the rolled buff from ongoing heal and damage ticks", %{initial: initial, battle: battle} do
+    skill = %Skill{code: "shadow_word", name: "Shadow Word"}
+    effect = fn key -> %{"resource" => skill.code, "key" => key, "value" => 1, "priority" => 1} end
+
+    cast = %{initial | number: 1, skill: skill, attacker: %{initial.attacker | effects: [effect.("buffs")]}}
+
+    tick = %{
+      initial
+      | number: 2,
+        attacker: %{initial.attacker | effects: [effect.("hp_regen")]},
+        defender: %{initial.defender | effects: [effect.("damage")]}
+    }
+
+    scene = CombatScene.build(%{battle | turns: [cast, tick]}, initial, initial, %{id: 10})
+    assert [first, next] = scene.events
+    assert first.cues == [%{side: "left", code: "shadow_word", phase: :heal}]
+    assert Enum.map(next.cues, & &1.phase) == [:restore, :pulse]
+  end
+
   test "effects use the artwork of both forged components", %{initial: initial, battle: battle} do
     dagon = %Item{
       id: 1,
@@ -231,6 +291,7 @@ defmodule MobaWeb.V2.CombatSceneTest do
 
       scene = CombatScene.build(%{battle | turns: [turn]}, initial, next_turn, nil)
       [event] = scene.events
+      assert Enum.map(event.itemCues, & &1.code) == if(played_item, do: ["dagon5", "dagon"], else: [])
       icons = Map.new(event.effects, &{&1.code, &1.image})
 
       assert icons == %{"dagon" => GameHelpers.image_url(dagon), "dagon5" => GameHelpers.image_url(dagon5)}
@@ -467,6 +528,35 @@ defmodule MobaWeb.V2.CombatSceneTest do
     assert borrowed_image =~ "borrowed_time.png"
     assert borrowed_text =~ "invulnerable"
     refute Enum.any?(left.activeEffects ++ right.activeEffects, &(&1.code in ["charging", "invulnerable"]))
+  end
+
+  test "replaying the opening cast does not show its results before contact", %{battle: battle, initial: initial} do
+    first = %{
+      initial
+      | number: 1,
+        attacker: %{
+          initial.attacker
+          | starting_mp: 135,
+            cooldowns: %{"dagon" => 1},
+            future_cooldowns: %{"walrus_punch" => 2},
+            power: 45,
+            base_power: 30
+        },
+        defender: %{initial.defender | starting_hp: 935, stunned: true}
+    }
+
+    battle = %{battle | turns: [first]}
+    opening = MobaWeb.V2.BattleLive.initial_turn(battle)
+    [hit] = CombatScene.build(battle, opening, first, nil).events
+
+    assert hit.before["left"].mp == 135
+    assert hit.before["right"].hp == 935
+    assert hit.before["left"].cooldowns == %{}
+    refute hit.before["right"].statuses.stunned
+    assert Enum.find(hit.before["left"].combatStats, &(&1.key == "power")).value == 30
+    assert hit.after["left"].cooldowns == %{"dagon" => 2, "walrus_punch" => 2}
+    assert hit.after["right"].statuses.stunned
+    assert Enum.find(hit.after["left"].combatStats, &(&1.key == "power")).value == 45
   end
 
   test "stun, silence and disarm visuals follow saved flags even without a source icon", %{

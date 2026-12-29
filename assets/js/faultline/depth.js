@@ -1,5 +1,3 @@
-import {env, smooth} from './ink.js';
-import {GUARD, STRIKE} from './art.js';
 import {sources} from './presence.js';
 
 // Traced on the 768 × 512 source panels. Use the same registration as the
@@ -35,64 +33,20 @@ const grip = [
   84,218, 78,203, 83,187, 86,168, 81,155, 92,142, 96,131, 110,113, 136,107,
   146,92, 172,78, 190,69, 213,56, 238,58, 253,69, 279,91, 287,123, 264,109
 ];
-const smash = [
-  432,200, 469,193, 488,190, 524,193, 571,205,
-  588,230, 606,273, 625,306,
-  652,315, 668,325, 692,323, 714,333, 734,355, 744,377, 747,401, 741,409,
-  722,384, 698,363, 699,397,
-  696,413, 684,444, 675,452, 679,423, 667,398, 639,369, 611,387, 602,385,
-  596,437, 587,471, 579,427, 558,404, 550,395, 526,392, 502,425, 488,416,
-  484,433, 488,451, 465,438, 451,418, 453,397, 477,362, 496,337, 486,325, 480,315,
-  466,302, 462,290, 442,273, 422,247
-];
 
-// Keep both the attacking claw and the shoulder in frame. A tall phone
-// gets a panoramic strip on impact. At rest protect the other hero's face.
-export function frameBoss(ink, pose, frame, bounds, focus, edge, zoom) {
-  const {W, H, ctx} = ink;
-  if (pose === GUARD) {
-    const width = Math.max(bounds[2] - bounds[0] + 4, (H + 8) * frame.sw / frame.sh) * zoom;
-    focus[0] = Math.max(focus[0], edge - W * .157 + width * (frame.x - .092));
-  } else if (pose === STRIKE && H > W * .49) {
-    const h = W * .485;
-    bounds[1] = (H - h) * .41;
-    bounds[3] = bounds[1] + h;
-    focus[0] = W * .831;
-    ctx.fillStyle = '#0e0a16';
-    ctx.fillRect(0, 0, W, H);
-  }
+// Keep the claw over the gutter without covering the opposing hero.
+export function frameBoss({W, H}, frame, bounds, focus, edge, zoom) {
+  const width = Math.max(bounds[2] - bounds[0] + 4, (H + 8) * frame.sw / frame.sh) * zoom;
+  focus[0] = Math.max(focus[0], edge - W * .157 + width * (frame.x - .092));
 }
 
-// The boss reaches over the printed gutter. Re-draw only the part of the
-// claw that would be behind the tear. Recoil and defeat give the page back.
-export function overreach(ink, hand, path, p, landed) {
-  const {ctx, W, H, unit, poly, screen, over, flare} = ink;
-  const {pose, frame, eye} = hand;
-  const strike = pose === STRIKE;
+export function overreach(ink, {frame, eye}, path) {
+  const {ctx, W, H, poly} = ink;
   ctx.save();
   const edge = path.map((value, i) => i % 2 ? value : value + W * .061);
   poly([0,0, ...edge, 0,H]);
   ctx.clip();
-  cutout(ink, frame, eye, strike ? smash : grip, 0, 0, '#160c19');
-  ctx.restore();
-  if (!strike || !landed) return;
-  const impact = env(p, -.01, .08, .31, .66);
-  if (!impact) return;
-  const r = Math.min(W * .157, H * .29);
-  ctx.save();
-  ctx.globalAlpha = impact;
-  for (let i = 0; i < 3; i++) {
-    const x = eye.originX + (.89 - i * .118) * eye.spanX;
-    const y = eye.originY + (.84 + i * .02) * eye.height;
-    const d = r * (1.18 - i * .08) * smooth(p, 0, .26);
-    const scar = [x + r * .18,y + r * .08, x,y, x - d * .53,y - d * .57,
-      x - d * .73,y - d, x - d * .36,y - d * .58, x + r * .086,y - r * .106];
-    poly(scar, '#130e1a', '#fb5417', unit * 2);
-    screen();
-    flare(x, y, r * .72, '#ff7e1f', .85);
-    ink.line(x, y, x - d * .62, y - d * .83, '#ffd87e', 1.65 * unit);
-    over();
-  }
+  cutout(ink, frame, eye, grip, 0, 0, '#160c19');
   ctx.restore();
 }
 

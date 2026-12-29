@@ -2,7 +2,6 @@
 // predicts the next opponent's action or sends anything back to the engine.
 const sides = ['left', 'right'];
 const ratio = u => u.maxHp ? u.hp / u.maxHp : 1;
-export const closeFight = units => units.every(u => u.hp > 0 && ratio(u) <= .26);
 
 export function direction(event) {
   const {before, after, actor, target, flag, cues = []} = event;
@@ -20,7 +19,7 @@ export function direction(event) {
     blocked ? 'guard' : evaded ? 'dodge' : reversal ? 'reversal' : heavy ? 'heavy' :
     event.ultimate && flag !== 'Charging' ? 'ultimate' : 'normal';
   return {impact, landed, fallen, surviving, critical, reversal, heavy, blocked, evaded,
-    close: closeFight(Object.values(before)), actorChange: change(actor), targetChange: change(target)};
+    actorChange: change(actor), targetChange: change(target)};
 }
 
 export function scars(events = [], before = Infinity, carried = []) {

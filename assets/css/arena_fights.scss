@@ -47,13 +47,13 @@
   .arena-draft-hint { align-self: center; color: #9eafbe; font-size: 16px; }
 }
 .game-page #arena-battle-page {
-  height: calc(100dvh - 12px); padding: 4px 10px 8px;
-  .arena-encounter, #battle-page { height: 100%; min-height: 0; }
-  #battle-page { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; padding: 0; }
-  #battle-page:has(> .battle-lineup-footer) { grid-template-rows: minmax(0, 1fr) auto auto; }
-  .combat-stage-shell, .combat-stage { min-height: 0; height: 100%; }
-  .combat-stage { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-  .stage-world { min-height: 0; }
+  padding: 4px 10px 8px;
+  // Let wrapped controls extend the page before they squeeze out the cast.
+  #battle-page { display: grid; min-height: calc(100dvh - 24px); grid-template-rows: 1fr auto; gap: 10px; padding: 0; }
+  #battle-page:has(> .battle-lineup-footer) { grid-template-rows: 1fr auto auto; }
+  .combat-stage-shell { display: grid; min-width: 0; }
+  .combat-stage { display: grid; grid-template-rows: auto 1fr auto; }
+  @media (min-width: 900px) { .stage-world { min-height: clamp(292px, 40vh, 360px); } }
   .stage-heading { min-height: 44px; padding: 10px 20px; }
   .stage-footer { min-height: 130px; }
   .combat-stage-shell.has-stage-automation { --auto-top: 12px; --auto-height: 42px; --auto-gap: 12px; --auto-log-height: 34px; --auto-width: clamp(210px, 18vw, 270px); }
@@ -130,7 +130,6 @@
 @media (max-height: 800px) and (min-width: 900px) {
   .game-page .arena-preparation { gap: 14px; grid-template-rows: auto minmax(0, 1fr) 170px; }
   .game-page #arena-battle-page {
-    .stage-fighter-heading { padding: 14px 22px; }
     .stage-fighter-heading h2 { font-size: 30px; }
     .stage-vitals { padding: 14px 22px; }
     .stage-build-strip .stage-build-resource { width: 40px; height: 40px; }
@@ -153,7 +152,7 @@
     .arena-roster-summary > section > strong, .arena-summary-health { display: none; }
     .stage-heading .training-battle-navigation { flex-basis: auto; }
     .stage-meta { font-size: 11px; }
-    .stage-fighter-heading h2 { font-size: 24px; }
+    .stage-fighter-heading h2 { font-size: clamp(16px, 4.75vw, 24px); }
   }
 }
 @media (prefers-reduced-motion: reduce) { .game-page .arena-preparation .arena-draft-art { transition: none; } }
@@ -177,7 +176,8 @@
     #battle-bar .skill-img { height: 50px; max-height: 50px; }
     #battle-bar .item-img, #battle-bar .empty-item { height: 36px; max-height: 36px; }
     #battle-bar .skills-container, #battle-bar .items-container { gap: 8px; }
-    .stage-fighter-heading { padding: 12px 22px; }
+    .stage-fighter-heading { padding: 10px 22px 0; }
+    .stage-control-labels { margin-inline: 22px; }
     .stage-health-heading { margin-top: 10px; }
     .stage-build-loadout { margin-top: 10px; }
   }
@@ -340,9 +340,11 @@
 }
 .game-page #arena-battle-page #battle-page .combat-stage #battle-ready {
   top: 16%; padding: 12px 20px;
+  @media (max-width: 767px) { top: 32%; }
 }
 .game-page #arena-battle-page .combat-stage .stage-result {
   top: 18%; padding: 12px 24px;
+  @media (max-width: 767px) { top: 32%; }
 }
 /* Match the current hero cards: four skills beside a compact 3 × 2 inventory. */
 .game-page #match-hud.arena-preparation .arena-draft-build {

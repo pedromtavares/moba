@@ -16,7 +16,6 @@ export const effectGrid = (count, width, height, maxSize = 72, gap = 6) => {
 export default {
   mounted() {
     this.epoch = 0;
-    this.animations = new Set();
     this.waits = new Map();
     this.queue = [];
     this.busy = false;
@@ -55,7 +54,7 @@ export default {
       entries.forEach(({target, contentRect}) => this.fitEffects(target, contentRect.width, contentRect.height));
     });
     this.el.querySelectorAll('[data-stage-effects]').forEach(row => this.effectObserver.observe(row));
-    this.formation = this.mountFormation?.(this.el.querySelector('#training-field'));
+    this.formation = this.mountFormation?.(this.el.querySelector('#training-field') || this.el.querySelector('#stage-vfx'));
     this.reader = this.mountReader?.(this);
     this.reset(JSON.parse(this.el.dataset.scene));
   },
@@ -184,13 +183,10 @@ export default {
     this.pendingTrainingFrame = null;
     this.queue = [];
     this.busy = false;
-    this.animations.forEach(animation => animation.cancel());
-    this.animations.clear();
     this.waits.forEach((resolve, timer) => { clearTimeout(timer); resolve(); });
     this.waits.clear();
     if (this.el) {
       this.el.dataset.presenting = 'false';
-      this.el.querySelector('.stage-vfx').replaceChildren();
     }
   },
 
@@ -233,7 +229,6 @@ export default {
     const healthLabel = unit.hp > 0 && unit.maxHp > 0 ? Math.max(1, Math.round(percent(unit.hp, unit.maxHp))) : 0;
     fighter.querySelector('[data-unit-hp-percent]').textContent = `${healthLabel}%`;
     fighter.querySelector('.stage-health-fill').style.width = hp;
-    fighter.querySelector('.stage-health-trail').style.width = hp;
     fighter.querySelector('.stage-energy-fill').style.width = `${percent(unit.mp, unit.maxMp)}%`;
     const gauge = fighter.querySelector('.stage-health');
     gauge.setAttribute('aria-valuenow', number(unit.hp));
@@ -247,8 +242,6 @@ export default {
   renderCombatStats(fighter, stats) {
     stats.forEach(stat => {
       const badge = fighter.querySelector(`[data-combat-stat="${stat.key}"]`);
-      const previous = Number(badge.dataset.statTotal);
-      const previousDelta = Number(badge.dataset.statDelta);
       const value = number(stat.value);
       const delta = number(stat.modifier);
       badge.title = stat.tooltip;
@@ -260,18 +253,6 @@ export default {
       modifier.hidden = delta === 0;
       modifier.dataset.tone = delta < 0 ? 'negative' : 'positive';
       modifier.textContent = `${delta > 0 ? '+' : ''}${delta}`;
-
-      const changed = Number.isFinite(previous) && (previous !== value || previousDelta !== delta);
-      if (changed && ['attack', 'power', 'armor'].includes(stat.key) && !this.motion.matches && !document.hidden) {
-        const increase = value !== previous ? value > previous : delta > previousDelta;
-        const glow = increase ? '#8ce4ba' : '#ff9caa';
-        this.animate(badge, [
-          {transform: 'scale(1)', boxShadow: `0 0 0 0 ${glow}00`},
-          {offset: .25, transform: 'scale(1.06)', boxShadow: `0 0 0 2px ${glow}bb, 0 0 28px ${glow}88`, borderColor: glow},
-          {offset: .65, transform: 'scale(1.025)', boxShadow: `0 0 0 1px ${glow}66, 0 0 18px ${glow}55`, borderColor: glow},
-          {transform: 'scale(1)'}
-        ], 650);
-      }
     });
   },
 
@@ -373,7 +354,7 @@ export default {
     if (opening) {
       if (this.logScrollFrame) cancelAnimationFrame(this.logScrollFrame);
       this.logScrollFrame = requestAnimationFrame(() => {
-        const behavior = this.speed === 'instant' ? 'instant' : this.motion.matches ? 'auto' : 'smooth';
+        const behavior = this.speed === 'instant' ? 'instant' : 'auto';
         document.getElementById('combat-log-panel')?.scrollIntoView({behavior, block: 'start'});
       });
     }
@@ -526,89 +507,17 @@ export default {
       return;
     }
     // Snapshot the tempo for both halves of a turn. Instant still cancels.
-    const tempo = this.formation ? speedDurations[this.speed] : undefined;
+    const tempo = speedDurations[this.speed];
     const timeline = this.formation?.play(event, tempo);
-    Object.entries(event.before).forEach(([side, unit]) => this.setVitals(side, unit));
     if (timeline) {
+      Object.entries(event.before).forEach(([side, unit]) => this.setVitals(side, unit));
       await this.wait(timeline.contact, tempo);
       if (epoch !== this.epoch) return;
-      if (this.reader) this.renderAction(event.actor, event);
-      Object.entries(event.after).forEach(([side, unit]) => this.setVitals(side, unit));
-      this.refreshTooltips();
-      await this.wait(timeline.recovery, tempo);
-      return;
     }
     if (this.reader) this.renderAction(event.actor, event);
-    const actor = this.el.querySelector(`[data-side="${event.actor}"] .stage-art`);
-    const target = this.el.querySelector(`[data-side="${event.target}"]`);
-    const sign = event.actor === 'left' ? 1 : -1;
-    this.animate(this.el.querySelector(`[data-action-side="${event.actor}"] .stage-ability-ring`), [{transform:'scale(.85)', boxShadow:'0 0 0 #eac78b00'}, {offset:.35, transform:'scale(1.12)', boxShadow:'0 0 45px #eac78b66'}, {transform:'scale(1)', boxShadow:'0 0 0 #eac78b00'}], 500);
-    if (!this.formation?.ready && !['Stunned', 'Charging'].includes(event.flag)) {
-      this.animate(actor, [{filter:'brightness(1)', transform:'scale(1.02)'}, {filter:'brightness(1.35)', transform:`scale(1.045) translateX(${sign * 6}px)`}, {filter:'brightness(1)', transform:'scale(1.02)'}], 440);
-      const bolt = document.createElement('img');
-      bolt.className = `stage-projectile ${event.kind}`;
-      bolt.src = event.image;
-      this.el.querySelector('.stage-vfx').append(bolt);
-      this.animate(bolt, [{left:event.actor === 'left' ? '29%' : '71%', opacity:0, transform:'translate(-50%, -50%) scale(.3) rotate(-20deg)'}, {offset:.25, opacity:1}, {left:event.target === 'left' ? '24%' : '76%', opacity:1, transform:'translate(-50%, -50%) scale(1.2) rotate(15deg)'}], 280).then(() => bolt.remove());
-    }
-    await this.wait(275, tempo);
-    if (epoch !== this.epoch) return;
-    if (!this.formation?.ready && !['Stunned','Charging','Evaded','Miss'].includes(event.flag)) {
-      this.animate(target.querySelector('.stage-art'), [{filter:'brightness(1)'}, {filter:'brightness(1.9) sepia(.25)', transform:`scale(1.02) translateX(${-sign * 7}px)`}, {filter:'brightness(1)', transform:'scale(1.02)'}], 300);
-      const flash = document.createElement('span');
-      flash.className = `stage-impact ${event.target}`;
-      this.el.querySelector('.stage-vfx').append(flash);
-      this.animate(flash, [{opacity:0, transform:'scale(.3)'}, {offset:.2, opacity:.8}, {opacity:0, transform:'scale(2)'}], 380).then(() => flash.remove());
-    } else if (event.flag === 'Evaded') {
-      if (this.formation?.ready) this.float(event.target, 'EVADED', 'evade');
-      else this.evade(event.target);
-    }
-    Object.entries(event.after).forEach(([side, unit]) => {
-      const change = number(unit.hp - event.before[side].hp);
-      if (change) this.float(side, `${change > 0 ? '+' : '−'}${Math.abs(change)}`, change > 0 ? 'heal' : 'damage');
-      this.setVitals(side, unit);
-      if (unit.hp <= 0 && event.before[side].hp > 0) {
-        const fallen = this.el.querySelector(`[data-side="${side}"]`);
-        this.animate(fallen, [{filter:'brightness(1.5) saturate(.5)'}, {filter:'grayscale(1) brightness(.6)'}], 650);
-      }
-    });
+    Object.entries(event.after).forEach(([side, unit]) => this.setVitals(side, unit));
     this.refreshTooltips();
-    if (event.flag && event.flag !== 'Evaded') this.float(['Stunned', 'Charging'].includes(event.flag) ? event.actor : event.target, event.flag.toUpperCase(), 'status');
-    await this.wait(410, tempo);
-  },
-
-  evade(side) {
-    const fighter = this.el.querySelector(`[data-side="${side}"]`);
-    const art = fighter.querySelector('.stage-art');
-    const field = fighter.querySelector('.stage-control-vfx');
-    const direction = side === 'left' ? -1 : 1;
-    const echo = document.createElement('img');
-    echo.className = 'stage-evade-echo';
-    echo.src = art.src;
-    echo.alt = '';
-    field.append(echo);
-    this.animate(echo, [{opacity:0}, {offset:.2, opacity:.4}, {opacity:0, transform:`scale(1.02) translateX(${-direction * 22}px)`}], 650).then(() => echo.remove());
-    this.animate(art, [{opacity:1, transform:'scale(1.02)'}, {offset:.28, opacity:.25, transform:`scale(1.035) translateX(${direction * 42}px)`}, {offset:.65, opacity:.65, transform:`scale(1.02) translateX(${direction * 14}px)`}, {opacity:1, transform:'scale(1.02)'}], 550);
-    const wind = document.createElement('span');
-    wind.className = 'stage-evade-wind';
-    field.append(wind);
-    this.animate(wind, [{opacity:0, transform:`translateX(${-direction * 25}px)`}, {offset:.25, opacity:.85}, {opacity:0, transform:`translateX(${direction * 55}px)`}], 550).then(() => wind.remove());
-    this.float(side, 'EVADED', 'evade');
-  },
-
-  float(side, text, kind) {
-    const label = document.createElement('strong');
-    label.className = `stage-float ${side} ${kind}`;
-    label.textContent = text;
-    this.el.querySelector('.stage-vfx').append(label);
-    this.animate(label, [{opacity:0, transform:'translate(-50%, 15px) scale(.7)'}, {offset:.2, opacity:1, transform:'translate(-50%, 0) scale(1.08)'}, {offset:.7, opacity:1}, {opacity:0, transform:'translate(-50%, -65px) scale(1)'}], kind === 'evade' ? 1150 : 900).then(() => label.remove());
-  },
-
-  animate(element, frames, duration) {
-    if (this.speed === 'instant') return Promise.resolve();
-    const animation = element.animate(frames, {duration: duration * (speedDurations[this.speed] ?? 2), easing:'cubic-bezier(.2,.7,.2,1)'});
-    this.animations.add(animation);
-    return animation.finished.catch(() => {}).finally(() => this.animations.delete(animation));
+    if (timeline) await this.wait(timeline.recovery, tempo);
   },
 
   wait(duration, tempo = speedDurations[this.speed] ?? 2) {

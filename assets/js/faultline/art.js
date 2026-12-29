@@ -85,15 +85,14 @@ export const GUARD = 0, STRIKE = 1, RECOIL = 2, GAZE = 3;
 export function plate(images, code, pose) {
   const image = images.get(code);
   if (!image) return;
-  const clash = code === 'clash';
-  const [fx, fy, index = pose] = clash ? [50,45] : faces[code][pose];
-  const width = image.naturalWidth / (clash ? 1 : 2);
+  const [fx, fy, index = pose] = faces[code][pose];
+  const width = image.naturalWidth / 2;
   const height = image.naturalHeight / 2;
   // Inset the source to exclude compressed pixels across the cuts.
   const pad = 4;
   return {
     image, x: Math.abs(fx) / 100, y: fy / 100, left: fx < 0,
-    sx: (clash ? 0 : index % 2 * width) + pad, sy: (clash ? index : Math.floor(index / 2)) * height + pad,
+    sx: index % 2 * width + pad, sy: Math.floor(index / 2) * height + pad,
     sw: width - 2 * pad, sh: height - 2 * pad
   };
 }

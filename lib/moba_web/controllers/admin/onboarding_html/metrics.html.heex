@@ -1,0 +1,20 @@
+<div class="ob-metrics">
+  <table id={@id}>
+    <thead>
+      <tr>
+        <th scope="col">{@heading}</th>
+        <th scope="col">Reached</th>
+        <th scope="col">Rate</th>
+        <th scope="col">Median</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr :for={step <- @steps} id={"#{@id}-#{step.key}"}>
+        <th scope="row">{step.label}</th>
+        <td>{step.count} <span>/ {step.base}</span></td>
+        <td>{rate(step.count, step.base)}</td>
+        <td>{duration(step.seconds)}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>

@@ -170,7 +170,7 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
     prepared = if active, do: Combat.next_turn(duel), else: hd(full.turns)
     {battle, prepared} = display_battle(battle, prepared, team_record)
     first = List.first(battle.turns) || prepared
-    initial = %{attacker: starting(first.attacker), defender: starting(first.defender)}
+    initial = CombatScene.opening_turn(first)
     manual_view = !is_nil(a.battle_index)
     scene_id = "training-#{replay.id}-#{index}"
     scene_battle = %{battle | id: scene_id}
@@ -210,6 +210,16 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
 
     next_encounter = if pending && pending[:id] != replay.id && pending[:battle_ids] not in [nil, []], do: pending
 
+    first_battle = replay.kind == :farm && replay.turn == 1 && run[:first_team] == true
+
+    progress =
+      for grant <- Map.get(replay, :first_victory, []),
+          do: Map.put(grant, :avatar, run.heroes[grant.id].hero.avatar)
+
+    upgrade =
+      run.phase == :playing && run.turn == replay.turn + 1 &&
+        Enum.any?(progress, &(&1.id == run.selected && run.heroes[&1.id].hero.skill_levels_available > 0))
+
     {continue_id, continue_path, continue_label} =
       cond do
         index < length(replay.battles) ->
@@ -221,11 +231,23 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
         run.phase == :finished ->
           {"training-continue", ~p"/teams/#{team_record.id}", "View team"}
 
+        upgrade ->
+          {"training-continue", ~p"/training?#{[run: team_record.id, upgrade: 1]}", "Upgrade skills"}
+
         true ->
           {"training-continue", home_path(a.training_team_id), "Continue training"}
       end
 
     assign(socket,
+      first_progress: progress,
+      upgrade_skills: upgrade,
+      onboarding_battle: first_battle && is_nil(team_record.user_id),
+      onboarding_victory:
+        is_nil(team_record.user_id) && replay.kind == :farm &&
+          (progress != [] || (active && TeamTraining.opening_reward_pending?(run))),
+      your_turn_cue:
+        first_battle && TeamTraining.onboarding?(run) && can_act && shown >= 2 &&
+          List.last(battle.turns).attacker.player_id != -1,
       continue_id: continue_id,
       continue_path: continue_path,
       continue_label: continue_label,
@@ -396,7 +418,6 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
 
   defp home_path(id), do: ~p"/training?#{[run: id]}"
   defp battle_path(encounter, index \\ nil), do: Game.TrainingEncounters.path(encounter, index)
-  defp starting(h), do: %{h | current_hp: h.starting_hp || h.total_hp, current_mp: h.starting_mp || h.total_mp}
 
   def render(%{unavailable: true} = assigns) do
     ~H"""

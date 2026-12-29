@@ -79,8 +79,7 @@ test('a LiveView patch keeps the reward hidden when speed changes on a held repl
   assert.deepEqual(hook.queue, [scene.events[1]]);
 });
 
-test('Fast halves effect durations and autoplay delays, and Instant schedules neither', async t => {
-  const durations = [];
+test('Fast halves contact and autoplay delays, and Instant schedules neither', async t => {
   const delays = [];
   let runTimer;
   t.mock.method(globalThis, 'setTimeout', (callback, delay) => {
@@ -88,25 +87,22 @@ test('Fast halves effect durations and autoplay delays, and Instant schedules ne
     runTimer = callback;
     return delays.length;
   });
-  const element = {animate(_frames, {duration}) {
-    durations.push(duration);
-    return {finished: Promise.resolve()};
-  }};
-  const hook = {...CombatStage, animations: new Set(), waits: new Map()};
+  const hook = {...CombatStage, waits: new Map()};
 
   for (const speed of ['normal', 'fast']) {
     hook.speed = speed;
-    await hook.animate(element, [], 400);
+    const contact = hook.wait(400);
+    runTimer();
+    await contact;
     const waiting = hook.wait(160);
     runTimer();
     await waiting;
   }
 
   hook.speed = 'instant';
-  await hook.animate(element, [], 400);
+  await hook.wait(400);
   await hook.wait(160);
-  assert.deepEqual(durations, [800, 400]);
-  assert.deepEqual(delays, [320, 160]);
+  assert.deepEqual(delays, [800, 320, 400, 160]);
 });
 
 test('Instant renders the latest saved state and advances autoplay without replaying queued effects', async () => {
@@ -203,18 +199,17 @@ test('each hero retains its own latest action and every effect icon across respo
 
 test('navigation cancels animations and releases pending waits without playing queued turns', async () => {
   let cancelled = 0;
-  let cleared = 0;
   const hook = Object.assign({}, CombatStage, {
     epoch: 0, busy: true, queue: [{number: 2}],
-    animations: new Set([{cancel() { cancelled++; }}]),
+    formation: {stop() { cancelled++; }},
     waits: new Map(),
-    el: {dataset: {}, querySelector: () => ({replaceChildren() { cleared++; }})}
+    el: {dataset: {}}
   });
   const waiting = hook.wait(60000);
   hook.cancel();
   await waiting;
   assert.equal(cancelled, 1);
-  assert.equal(cleared, 1);
+  assert.equal(hook.el.dataset.presenting, 'false');
   assert.equal(hook.epoch, 1);
   assert.equal(hook.waits.size, 0);
   assert.deepEqual(hook.queue, []);
@@ -262,10 +257,7 @@ test('build cooldown badges update skills and items independently on both sides 
   assert.ok(left.every(t => t.badge.hidden));
 });
 
-test('altered combat stats glow by modifier and pulse only when their displayed values change', t => {
-  const original = globalThis.document;
-  globalThis.document = {hidden: false};
-  t.after(() => { globalThis.document = original; });
+test('combat stat modifiers persist across updates and clear when they expire', () => {
   const stat = (key, value, modifier = 0) => ({key, value, modifier, tooltip: `${key}: ${value}`});
   const makeBadge = value => {
     const total = {};
@@ -274,9 +266,8 @@ test('altered combat stats glow by modifier and pulse only when their displayed 
       querySelector: selector => selector === '[data-stat-value]' ? total : modifier};
   };
   const badges = {attack: makeBadge(100), power: makeBadge(20), armor: makeBadge(10), speed: makeBadge(100)};
-  const pulses = [];
   const fighter = {querySelector: selector => badges[selector.match(/data-combat-stat="(\w+)"/)[1]]};
-  const hook = Object.assign({}, CombatStage, {motion: {matches: false}, animate: (...args) => pulses.push(args)});
+  const hook = {...CombatStage};
   const changed = [stat('attack', 130, 30), stat('power', 20), stat('armor', -5, -15), stat('speed', 120)];
   hook.renderCombatStats(fighter, changed);
   assert.equal(badges.attack.dataset.statState, 'buff');
@@ -284,24 +275,15 @@ test('altered combat stats glow by modifier and pulse only when their displayed 
   assert.equal(badges.attack.modifier.textContent, '+30');
   assert.equal(badges.armor.dataset.statState, 'debuff');
   assert.equal(badges.armor.modifier.textContent, '-15');
-  assert.deepEqual(pulses.map(pulse => pulse[0]), [badges.attack, badges.armor]);
 
   hook.renderCombatStats(fighter, changed);
-  assert.equal(pulses.length, 2, 'Duplicate updates must not retrigger pulses');
+  assert.equal(badges.attack.modifier.textContent, '+30');
   hook.renderCombatStats(fighter, [stat('attack', 100)]);
   assert.equal(badges.attack.dataset.statState, 'normal');
   assert.equal(badges.attack.modifier.hidden, true);
-  assert.equal(pulses.length, 3, 'Expiry also draws attention to the changed total');
-
-  hook.motion.matches = true;
-  hook.renderCombatStats(fighter, [stat('armor', 10)]);
+  hook.renderCombatStats(fighter, [stat('armor', 10), stat('power', 25, 5)]);
   assert.equal(badges.armor.dataset.statState, 'normal');
-  assert.equal(pulses.length, 3);
-  hook.motion.matches = false;
-  globalThis.document.hidden = true;
-  hook.renderCombatStats(fighter, [stat('power', 25, 5)]);
   assert.equal(badges.power.dataset.statState, 'buff');
-  assert.equal(pulses.length, 3);
 });
 
 test('stun, silence and disarm artwork states stay distinct, clear on expiry and stop on death', () => {
@@ -380,7 +362,7 @@ test('a speed change mid-swing keeps both training beats aligned while the paint
   const elapsed = [];
   const hook = {
     ...CombatStage, speed:'normal', epoch:1, el:{dataset:{},querySelector() {}}, motion:{matches:false},
-    headline() {}, animate() {}, setVitals() {}, refreshTooltips() {},
+    headline() {}, setVitals() {}, refreshTooltips() {},
     formation:{ready:false, play(_event, tempo) {
       elapsed.push(tempo);
       return {contact:515, recovery:510};
@@ -437,29 +419,17 @@ test('reduced motion applies the confirmed resources immediately without animati
   assert.deepEqual(applied, [['left', 900], ['right', 0]]);
 });
 
-test('evade highlights only the defending hero with its own artwork and a distinct callout', async t => {
+test('a turn stays playable when the visual layer is unavailable', async t => {
   const original = globalThis.document;
-  const created = [];
-  globalThis.document = {createElement(tag) { const node = {tag, remove() {}}; created.push(node); return node; }};
+  globalThis.document = {hidden: false};
   t.after(() => { globalThis.document = original; });
-  for (const side of ['left', 'right']) {
-    const art = {src: `${side}-hero.jpg`};
-    const appended = [];
-    const fighter = {querySelector: selector => selector === '.stage-art' ? art : {append: node => appended.push(node)}};
-    const animations = [];
-    const callouts = [];
-    const hook = Object.assign({}, CombatStage, {
-      el: {querySelector(selector) { assert.equal(selector, `[data-side="${side}"]`); return fighter; }},
-      animate(node) { animations.push(node); return Promise.resolve(); },
-      float(...args) { callouts.push(args); }
-    });
-    hook.evade(side);
-    assert.equal(appended[0].src, art.src);
-    assert.equal(appended[0].className, 'stage-evade-echo');
-    assert.equal(appended[1].className, 'stage-evade-wind');
-    assert.ok(animations.includes(art));
-    assert.deepEqual(callouts, [[side, 'EVADED', 'evade']]);
-  }
+  const values = [];
+  const hook = {
+    ...CombatStage, el: {dataset: {}}, motion: {matches: false}, epoch: 1,
+    headline() {}, refreshTooltips() {}, setVitals(side, unit) { values.push([side, unit.hp]); }
+  };
+  await hook.play({actor: 'right', after: {left: {hp: 60}, right: {hp: 10}}}, 1);
+  assert.deepEqual(values, [['left', 60], ['right', 10]]);
 });
 
 test('duel clock follows the server deadline through turns, urgency and completion', t => {

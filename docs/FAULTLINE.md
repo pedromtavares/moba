@@ -13,11 +13,33 @@
 
 ## Combat effects
 
-[CombatScene](../lib/moba_web/v2/components/combat_scene.ex) reports skill triggers and status changes. [sequence.js](../assets/js/faultline/sequence.js) synchronizes the painting, health bars and audio at impact. [effects.js](../assets/js/faultline/effects.js) draws each ability with the tapered marks, broken arcs and halftone bursts in [strokes.js](../assets/js/faultline/strokes.js). Use the track clock and a fixed seed for each stroke so the same moment looks identical in combat, replays and printed panels.
+[CombatScene](../lib/moba_web/v2/components/combat_scene.ex) sends the resolved action, later skill triggers and item activations with the caster’s side. [sequence.js](../assets/js/faultline/sequence.js) aligns them to the same impact as the health bars and audio. Active items wind up before contact. Passive effects, including defensive gear, play only on a recorded trigger. A forged slot can produce two activations. Multiple effect keys from the same item and owner produce one animation. Stat bonuses alone never fire an item.
 
-[direction.js](../assets/js/faultline/direction.js) classifies recorded hits and guards. [cinema.js](../assets/js/faultline/cinema.js) draws impact effects. [imprints.js](../assets/js/faultline/imprints.js) draws battle marks, wounds and status effects. Sound cues play once per action and share the training mute setting.
+[duel.js](../assets/js/faultline/duel.js) draws the illustrated backplate when the state or canvas size changes. [webgl.js](../assets/js/faultline/webgl.js) renders the moving geometry in a separate WebGL 2 canvas for training, duels, skill previews and the battle book. [reel.js](../assets/js/faultline/reel.js) samples Blender keyframes and deterministic debris at any time, including when exporting a still. [metal.js](../assets/js/faultline/metal.js) handles dynamic lighting, the volume pass for smoke and fire, and bloom. The landing, draft and training scenes keep their ink motion outside combat.
 
-To preview a move, click the ultimate artwork in team creation or **Preview** in solo creation, then select a skill. Fast and Normal preserve the same impact point at different speeds. Instant skips the sequence. Reduced motion shows a still preview.
+Click the ultimate artwork in team creation or **Preview** in solo creation, then select a skill. Normal and Fast preserve the impact point at different speeds. Instant skips the sequence. Reduced motion shows a still preview. If WebGL 2 or the reel is unavailable, the portraits, turn results, controls and log remain usable.
+
+### Rebuilding the reel
+
+The game ships [duel.fxb](../assets/static/assets/combat/duel.fxb). Webpack copies it with the other static assets. After the training portraits load, the browser preloads the reel at low priority unless reduced motion or data saver is enabled. Combat, previews and replays share the decoded geometry. Building or deploying the game only needs the exported file.
+
+Run this from the repository root with Blender 5.3. The optional final argument saves an editable copy with one collection and timeline marker per clip.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 \
+  --python assets/blender/build.py -- --blend /tmp/Combat.blend
+```
+
+On macOS the Blender executable is typically `/Applications/Blender.app/Contents/MacOS/Blender`. [build.py](../assets/blender/build.py) generates the file from the Python sources each time. Keep lasting changes in those sources and commit the rebuilt `.fxb` alongside them. The Workbench scene shows poses and materials. Use the game to review final lighting and emitters.
+
+- Author props in [models.py](../assets/blender/models.py), with Y up and the camera on positive Z. The exporter shares indexed mesh data and packs surface normals, material and ambient occlusion with each vertex.
+- Author moves in [spells.py](../assets/blender/spells.py) and [items.py](../assets/blender/items.py). A clip’s base name matches its catalog code. A suffix selects a specific phase such as `_charge`, `_plant`, `_release` or `_pulse`.
+- Use frames −50 to +50, with 0 at contact. In the generated timeline the first contact is frame 51 and each subsequent clip starts 110 frames later. Use `a` for the actor, `t` for the target, `w` for stage travel and `b` for a beam that spans the two sides. The renderer mirrors the cast and fits it to the viewport.
+- Check both directions, an active item and a reacting item, a blocked strike, a delayed detonation and a printed frame. Every entry in the skill and item catalog should have a distinct clip.
+
+### Movement references
+
+The choreography uses original geometry. Valve’s descriptions informed the motion, for example the successive cuts of [Omnislash](https://www.dota2.com/hero/juggernaut), the upward blow of [Walrus Punch](https://www.dota2.com/hero/tusk), the energy tether in [Dream Coil](https://www.dota2.com/hero/puck) and the return path in [Time Lapse](https://www.dota2.com/hero/weaver). The local turn engine determines when a strike connects. Older skills such as [Remote Mines](https://www.dota2.com/techies) use the rules in this game.
 
 ## Sound mixer
 

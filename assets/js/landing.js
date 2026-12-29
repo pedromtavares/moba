@@ -34,7 +34,7 @@ function refreshStats(root) {
 
 // Play free changes the URL, focus and visible surface in the same frame.
 // Direct visits and history traversal use the very same draft and storage.
-export function initLanding(root, stage) {
+export function initLanding(root, stage, observe) {
   const page = document.getElementById('game-page');
   const play = root.querySelector('#landing-entrance');
   const back = page.querySelector('#draft-back');
@@ -51,9 +51,10 @@ export function initLanding(root, stage) {
     document.body.classList.toggle('inking', assemble && transition && !reduced.matches);
     poster?.();
     if (assemble && !draft && back) {
-      draft = {...stage, el: page.querySelector('#invoke-modern')};
+      draft = {...stage, observe, el: page.querySelector('#invoke-modern')};
       draft.mounted();
     }
+    observe?.(assemble ? 'draft_viewed' : 'landing_viewed');
     if (!assemble) {
       draft?.hideTooltips();
       if (draft?.creation.viewer.open) draft.creation.viewer.close();
@@ -75,6 +76,7 @@ export function initLanding(root, stage) {
   play.addEventListener('click', event => {
     if (!follow(event)) return;
     event.preventDefault();
+    observe?.('play_clicked');
     history.pushState({fromCover: true}, '', play.href);
     show(true, true);
   });

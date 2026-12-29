@@ -1,0 +1,128 @@
+body.onboarding-admin {
+  --gold: #ffcf81;
+  --pale: #fff1d4;
+  --muted: #adc0d8;
+  --rule: #9eb8d72e;
+  --panel: #101e2f;
+  margin: 0;
+  background: #080f1a;
+  color: #f1f5ff;
+  font: 700 15px/1.4 Nunito, sans-serif;
+  font-variant-numeric: tabular-nums;
+  #onboarding-report {
+    max-width: 1420px;
+    padding: 0 clamp(16px,4vw,72px) 56px;
+    margin: auto;
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+  }
+  a { color: var(--muted); text-decoration: none; }
+  a, summary { transition: background-color .16s, color .16s; }
+  a:hover, summary:hover { color: white; }
+  h1, h2, p, ul, ol { padding: 0; margin: 0; }
+  h2 { font: 1000 22px/1.15 Nunito,sans-serif; color: var(--pale); }
+  p, footer { color: var(--muted); font-size: 14px; }
+  .ob-header {
+    isolation: isolate; position: relative; padding: 26px 0 18px;
+    &::before {
+      content: ''; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw);
+      background: linear-gradient(0deg,#080f1a,transparent 82%),
+        linear-gradient(98deg,#080f1a 7%,#080f1ac7 38%,#080f1a10 90%), var(--ob-sky) center 52% / cover;
+    }
+    .ob-back {
+      display: inline-flex; gap: 10px; align-items: center; font-size: 14px;
+      .ui-icon { width: 15px; height: 15px; }
+      span { border-left: 1px solid var(--rule); padding-left: 10px; color: var(--gold); }
+    }
+    h1 { margin-top: 28px; font: 400 clamp(52px,7vw,96px)/1 'Faultline Press', Impact, sans-serif; color: var(--pale); }
+    p { font-weight: 900; letter-spacing: .12em; font-size: 13px; text-transform: uppercase; color: var(--gold); }
+  }
+  .ob-controls {
+    display: flex; gap: 14px 22px; align-items: center; flex-wrap: wrap; padding: 12px 0 22px;
+    nav { display: flex; background: var(--panel); border-radius: 6px; padding: 4px; }
+    nav a { padding: 8px 18px; border-radius: 4px; font-weight: 900; }
+    nav a:hover { background-color: #24364d; }
+    nav a[aria-current] { background-color: var(--gold); color: #211b25; }
+    p { margin-left: auto; }
+  }
+  .ob-check {
+    display: inline-flex; gap: 9px; align-items: center;
+    span {
+      display: grid; place-content: center; width: 19px; height: 19px;
+      border: 1px solid #8298b7; border-radius: 4px;
+    }
+    &[data-selected=true] span { color: #211b25; background-color: var(--gold); border-color: var(--gold); }
+  }
+  .ob-stats {
+    display: grid; grid-template-columns: repeat(4,1fr); gap: 1px;
+    border: 1px solid var(--rule); background: var(--rule); border-radius: 9px; overflow: hidden;
+    section { padding: clamp(15px,2vw,26px); background: #132439; }
+    h2 { color: var(--muted); font-size: 14px; }
+    strong { display: block; color: var(--pale); font-size: clamp(30px,3.2vw,47px); font-weight: 1000; margin-top: 5px; }
+    section:last-child strong { color: var(--gold); }
+  }
+  .ob-note { margin: 14px 0; color: var(--gold); }
+  .ob-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-block: 16px; }
+  .ob-panel {
+    padding: clamp(16px,2vw,28px);
+    background: linear-gradient(135deg,#132238,var(--panel) 70%);
+    border: 1px solid var(--rule); border-radius: 9px;
+    h2 + p { margin: 8px 0 18px; }
+    .ob-placeholder { padding: 26px 0; text-align: center; }
+    .ob-footnote { margin-top: 18px; font-size: 13px; }
+  }
+  .ob-feature { border-top: 2px solid var(--gold); }
+  #battle-funnel {
+    list-style: none;
+    li + li { margin-top: 13px; }
+    li > div:first-child {
+      display: grid; grid-template-columns: 1fr 3.4em 4.6em 5em; text-align: right; align-items: center;
+      span { text-align: left; }
+      small { font-size: 13px; color: var(--muted); }
+      strong { color: #99dcd8; }
+    }
+    .ob-track {
+      height: 5px; background: #071323; margin-top: 6px; border-radius: 3px; overflow: hidden;
+      i { display: block; height: 100%; background: linear-gradient(90deg,#46a4b9,#94ebcf); }
+    }
+  }
+  #onboarding-stops li {
+    display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--rule);
+    b { color: var(--gold); }
+  }
+  .ob-metrics, .ob-scroll { overflow-x: auto; }
+  table {
+    width: 100%; border-collapse: collapse; line-height: 1.3;
+    th, td { padding: 11px 0 11px 12px; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+    th:first-child { text-align: left; padding-left: 0; white-space: normal; }
+    thead th { color: var(--muted); font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: .045em; }
+    tbody tr:hover { background: #ffffff05; }
+    td span { font-size: .93em; color: var(--muted); }
+  }
+  .ob-metrics td:nth-child(3) { color: #99dcd8; }
+  .ob-breakdowns {
+    summary {
+      color: var(--muted); padding: 14px 0; font-weight: 900; font-size: 17px; cursor: pointer;
+      span { float: right; font-weight: 700; font-size: 14px; }
+    }
+    details { border-top: 1px solid var(--rule); }
+    details[open] summary { color: var(--gold); }
+    table { min-width: 620px; margin-bottom: 18px; }
+  }
+  footer { margin-top: 18px; }
+  @media (max-width: 960px) {
+    .ob-grid { grid-template-columns: minmax(0,1fr); }
+    .ob-stats { grid-template-columns: repeat(2,1fr); }
+    .ob-controls p { margin-left: 0; }
+  }
+  @media (max-width: 540px) {
+    .ob-controls { font-size: 14px; gap: 12px; }
+    .ob-controls nav a { padding: 7px 10px; }
+    .ob-header p { font-size: 11px; }
+    .ob-stats section { padding: 14px; }
+    .ob-stats p { font-size: 12px; }
+    #battle-funnel, table { font-size: 13px; }
+    table th, table td { padding-left: 7px; }
+    table thead th { font-size: 10px; }
+    .ob-panel { padding: 14px; }
+  }
+}
