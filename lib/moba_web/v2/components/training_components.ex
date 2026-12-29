@@ -46,8 +46,17 @@ defmodule MobaWeb.V2.Components.TrainingComponents do
 
     ready = turns_ready && hero.league_tier < goal && hero.league_tier < Moba.master_league_tier()
     challenge_ready = ready && hero.pve_state == "alive" && !assigns.battle_pending
+    challenge_stage = challenge_ready && assigns.show_controls && !assigns.history
+    team = if challenge_stage && assigns.training_team, do: Moba.Game.TeamTraining.team(assigns.training_team), else: []
+    pending = Enum.filter(team, &(&1.hero.skill_levels_available > 0))
+    guide = Enum.find(pending, List.first(pending), &(&1.id == assigns.hero_id))
 
     assigns
+    |> assign(:climb, if(team != [], do: climb(goal)))
+    |> assign(:party, team)
+    |> assign(:guide, guide)
+    |> assign(:points_left, Enum.sum(Enum.map(pending, & &1.hero.skill_levels_available)))
+    |> assign(:vista, vista(hero.league_tier))
     |> assign(:farm_total, xp_farm + gold_farm)
     |> assign(:farm_size, farm_size)
     |> assign(
@@ -77,7 +86,7 @@ defmodule MobaWeb.V2.Components.TrainingComponents do
     )
     |> assign(:spent_turns, max(0, min(5, 5 - hero.pve_current_turns)))
     |> assign(:challenge_ready, challenge_ready)
-    |> assign(:challenge_stage, challenge_ready && assigns.show_controls && !assigns.history)
+    |> assign(:challenge_stage, challenge_stage)
     |> assign(
       :boss_ready,
       assigns.team_mode && turns_ready && hero.league_tier == Moba.master_league_tier() &&
@@ -158,11 +167,15 @@ defmodule MobaWeb.V2.Components.TrainingComponents do
 
   attr :id, :string, required: true
   attr :action, Phoenix.LiveView.JS, required: true
+  attr :hero, :map, default: nil
 
   defp league_skill_warning(assigns) do
     ~H"""
     <button id={@id} type="button" class="league-skill-warning" phx-click={@action} aria-keyshortcuts="Space">
-      <.icon name="game-xp" /> Spend all skill points to begin. <kbd aria-hidden="true">SPACE</kbd>
+      <.icon name="game-xp" />
+      <span class={@hero && "sr-only"}>Spend all skill points to begin.</span>
+      <span :if={@hero}>Upgrade {@hero.hero.avatar.name}</span>
+      <kbd aria-hidden="true">SPACE</kbd>
     </button>
     """
   end
@@ -201,6 +214,18 @@ defmodule MobaWeb.V2.Components.TrainingComponents do
     </article>
     """
   end
+
+  # Each route uses the same coordinates for the painted trail and the
+  # emblems. Later campaigns have one or two more ranks to fit on the map.
+  defp climb(4), do: [{11, 64}, {31, 38}, {51, 53}, {69, 27}, {89, 15}]
+  defp climb(5), do: [{9, 65}, {25, 35}, {43, 59}, {58, 24}, {75, 44}, {91, 15}]
+  defp climb(6), do: [{8, 65}, {21, 28}, {36, 58}, {50, 19}, {64, 54}, {77, 20}, {91, 45}]
+  defp climb(_), do: nil
+
+  defp rank_position({x, y}), do: "--x: #{x}%; --y: #{y}%"
+  defp trail({x, y}, {u, v}), do: "M #{x} #{y} Q #{x + 4} #{v + 5} #{u} #{v}"
+
+  defp vista(tier), do: Enum.at(~w(bronze silver gold platinum diamond caldera), tier, "caldera")
 
   defp short_league(tier), do: String.replace(Moba.leagues()[tier], " League", "")
 

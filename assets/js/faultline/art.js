@@ -117,5 +117,6 @@ export function paint(ctx, frame, bounds, focus, scale = 1, left = false) {
   } else ctx.translate(x, y);
   ctx.drawImage(image, sx, sy, sw, sh, 0, 0, w, h);
   ctx.restore();
-  return {x: x + w * fx, y: y + h * frame.y, width: w, height: h};
+  return {x: x + w * fx, y: y + h * frame.y, width: w, height: h,
+    originX: flip ? x + w : x, originY: y, spanX: flip ? -w : w};
 }

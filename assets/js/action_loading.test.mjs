@@ -89,13 +89,15 @@ test('quick selections keep their labels and stay pending until the newest reply
   assert.equal(item.getAttribute('aria-busy'), null);
 });
 
-test('hook-driven attacks use the same loading feedback', async () => {
+test('hook-driven attacks reject a second click until the turn resolves', async () => {
   const live = page();
   const attack = button({id: 'attack-button'});
   const reply = live.push(attack, 'next-turn', 'hook');
   assert.equal(attack.dataset.actionLoading, 'Attacking…');
+  assert.equal(live.click(attack), true);
   await reply();
   assert.equal(attack.dataset.actionLoading, undefined);
+  assert.equal(live.click(attack), false);
 });
 
 test('navigation shows text on wide controls and a spinner on compact controls', async () => {

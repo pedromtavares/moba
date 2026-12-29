@@ -285,7 +285,10 @@ defmodule MobaWeb.V2.TrainingLive.Team do
       opening_target: opening_target,
       max_level: Loadouts.max_level?(assigns.hero.hero),
       league_turns_ready: TeamTraining.league_turns_ready?(run),
-      skill_guidance: if(assigns.skill_guide_hero, do: select_hero(guide_hero.id)),
+      skill_guidance:
+        if(assigns.skill_guide_hero,
+          do: JS.dispatch(select_hero(guide_hero.id), "team:prepare-hero", to: "#team-hero-panel-#{guide_hero.id}")
+        ),
       id_prefix: if(assigns.hero.id == 1, do: "", else: "team-#{assigns.hero.id}"),
       editing: Map.get(assigns.ui, :editing, false),
       show_build: Map.get(assigns.ui, :show_build, false),

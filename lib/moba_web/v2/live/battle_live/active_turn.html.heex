@@ -20,6 +20,7 @@
           <% verb = if Map.get(assigns, :controls_disabled, false), do: "Resolving…", else: "Attack with" %>
           <%= if training? do %>
             <span class="attack-verb">{verb}</span>
+            <span :if={Map.get(assigns, :controls_disabled, false)} class="step-idle">Reading turn</span>
           <% else %>
             {verb}
           <% end %>

@@ -8,6 +8,7 @@ defmodule Moba.SiteSettings.Setting do
     field :analytics_measurement_id, :string
     field :mail_from, :string
     field :mail_from_name, :string
+    field :sound_gains, :map, default: %{}
     timestamps()
   end
 

@@ -1,3 +1,5 @@
+import {scars} from './faultline/direction.js';
+import {intentStyle} from './faultline/presence.js';
 import {TrainingAudio, unlock} from './faultline/audio.js';
 import {basicAttack, sequence} from './faultline/sequence.js';
 
@@ -5,7 +7,7 @@ function renderLineups(stage, {units, lineups, encounter, context, finished}, re
   const boss = units.some(unit => unit.code === 'boss');
   const title = stage.querySelector('[data-encounter-title]');
   const round = stage.querySelector('[data-encounter-round]');
-  title.textContent = boss ? 'Roshan' : encounter?.label || context;
+  title.textContent = boss ? 'Roshan' : encounter?.label?.split(' · ')[0] || context;
   round.textContent = lineups
     ? lineups.left.length + 'v' + lineups.right.length + ' · Duel ' + String(encounter.duel).padStart(2, '0')
     : boss ? 'Boss challenge' : '1v1';
@@ -33,10 +35,48 @@ function renderLineups(stage, {units, lineups, encounter, context, finished}, re
 export function mountFormation(el) {
   if (!el) return;
   const mode = el.dataset.mode;
-  const stage = el.closest('#combat-stage, #invoke-modern');
+  const camp = el.id === 'training-party' && el.closest('#team-training-page');
+  const stage = camp || el.closest('#combat-stage, #invoke-modern');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const audio = stage && new TrainingAudio(stage.querySelector('[data-training-sound]'));
-  let world, state, pending, starting, disposed, visible;
+  let world, state, pending, starting, disposed, visible, log;
+  const page = mode === 'battle' && stage?.closest('#battle-page');
+  const inputs = new AbortController();
+  const readIntent = event => {
+    if (!page || !state) return;
+    const available = '.battle-active-turn:not([inert]) .img-container:not(.inactive) [data-cast].can-use';
+    const selected = page.querySelector(available + '.current-skill');
+    const hovered = event?.target.closest(available);
+    const unit = state.units.find(hero => hero.you) || state.units[0];
+    const code = (hovered || selected)?.dataset.cast;
+    const style = intentStyle(code, unit.code);
+    // Keep the command bound to the actual choice while another skill is
+    // being inspected. Hover and keyboard focus only preview the lighting.
+    const picked = intentStyle(selected?.dataset.cast, unit.code);
+    const button = page.querySelector('#attack-button');
+    if (button) {
+      button.style.setProperty('--cast-key', picked?.key || '#ffb55b');
+      button.style.setProperty('--cast-rim', picked?.rim || '#ffdf94');
+    }
+    world?.anticipate(style && {style, side: unit.side});
+  };
+  if (camp) {
+    camp.addEventListener('click', event => {
+      if (event.target.closest('.hud-upgrade')) audio.cue('upgrade');
+    }, {capture: true, signal: inputs.signal});
+  }
+  if (page) {
+    page.addEventListener('click', event => {
+      if (!motion.matches && stage.dataset.playbackSpeed !== 'instant' &&
+          event.target.closest('[data-cast].can-use:not(.current-skill)')) audio.cue('gather');
+    }, {capture: true, signal: inputs.signal});
+    for (const type of ['pointerover', 'pointerout', 'focusin', 'focusout', 'training:skill-selected']) {
+      page.addEventListener(type, event => {
+        if (!event.target.matches('[data-cast]') || event.pointerType === 'touch') return;
+        readIntent(type.endsWith('out') ? null : event);
+      }, {signal: inputs.signal});
+    }
+  }
   const observer = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     refresh();
@@ -49,12 +89,14 @@ export function mountFormation(el) {
     if (mode === 'battle') {
       const skills = state?.units.flatMap(unit =>
         [basicAttack(unit.code), ...(unit.build?.skills || []).map(skill => skill.code)]) || [];
-      audio.prepare(new Set([...skills.filter(s => s !== 'rupture'), 'stunned', 'silenced', 'disarmed', 'evaded']));
+      audio.prepare(new Set([...skills.filter(s => s !== 'rupture'), 'stunned', 'silenced', 'disarmed', 'evaded', 'stamp', 'gather', 'page']));
+    } else if (camp) {
+      audio.prepare(['brush', 'stamp']);
     }
   };
   // Browsers require a real gesture. Unlock before the LiveView round trip,
   // including when the gesture is the one that starts an automatic battle.
-  if (!['victory', 'shop', 'rival'].includes(mode)) {
+  if (audio) {
     document.addEventListener('pointerdown', prepare, true);
     document.addEventListener('keydown', prepare, true);
   }
@@ -62,6 +104,7 @@ export function mountFormation(el) {
   function stop() {
     pending = null;
     world?.stop();
+    world?.book?.stop();
     audio?.stop();
   }
 
@@ -69,6 +112,7 @@ export function mountFormation(el) {
     if (disposed) return;
     if (error instanceof Error) console.warn('Training illustration unavailable', error);
     disposed = true;
+    inputs.abort();
     observer.disconnect();
     motion.removeEventListener('change', refresh);
     document.removeEventListener('pointerdown', prepare, true);
@@ -84,6 +128,8 @@ export function mountFormation(el) {
     if (disposed || !state) return;
     if (world) {
       world.display(state, visible, motion.matches);
+      if (log) world.logUpdate(log);
+      readIntent();
       if (visible && pending) {
         world.play(pending);
         pending = null;
@@ -99,11 +145,31 @@ export function mountFormation(el) {
   }
 
   return {
+    log(scene, open, tempo) {
+      if (!page) return;
+      log = {root: page.querySelector('#battle-book'), scene, open, tempo, audio};
+      world?.logUpdate(log);
+    },
     get ready() { return el.classList.contains('is-rendered'); },
-    lineups(scene, replaying = false) { renderLineups(stage, scene, replaying); },
-    show(units, {selected = 0, victory = false} = {}) {
+    show(units, {selected = 0, victory = false, scene, replaying = false} = {}) {
       pending = null;
-      state = {mode, units, selected, victory};
+      const tier = units.some(u => u.code === 'boss') ? 5 : (units.find(u => u.you) || units[0])?.build?.tier;
+      if (camp) {
+        if (state && state.selected !== selected) audio.cue('slot' + (selected + 1));
+      } else if (page) {
+        if (victory && state && !state.victory) audio.cue('victory');
+      }
+      state = {mode, units, selected, victory, tier};
+      if (scene) {
+        renderLineups(stage, scene, replaying);
+        state.duelId = scene.id;
+        state.carried = scene.encounter?.scars || [];
+        state.marks = replaying ? state.carried : scars(scene.events, Infinity, state.carried);
+        if (!scene.events.length && !scene.finished && stage.dataset.playbackSpeed !== 'instant') {
+          state.entering = scene.encounter?.entering;
+          state.arrivalDuration = stage.dataset.playbackSpeed === 'fast' ? 320 : 640;
+        }
+      }
       world?.stop();
       refresh();
     },
@@ -120,17 +186,25 @@ export function mountFormation(el) {
       stop();
       world.preview(code, ultimate, skill, world.inspecting ? audio.play.bind(audio) : null);
     },
+    freeze(event) {
+      if (!state) return;
+      state.units = state.units.map(unit => ({...unit, ...event.after[unit.side]}));
+      state.marks = scars(log?.scene.events, event.number + 1, state.carried);
+      world?.stop();
+      refresh();
+    },
     play(event, tempo) {
       if (disposed || !tempo) return;
       const move = sequence(event, state.units);
       if (motion.matches) {
-        audio.play(move.sounds, 1, move.contact);
+        audio.turn(move, 1, move.contact);
         return;
       }
+      state.marks = scars(log?.scene.events, event.number, state.carried);
       const turn = {move, tempo, start: performance.now()};
       if (world && visible) world.play(turn);
       else pending = turn;
-      audio.play(move.sounds, tempo);
+      audio.turn(move, tempo);
       return move;
     },
     stop,

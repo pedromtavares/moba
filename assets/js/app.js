@@ -24,6 +24,8 @@ import {initGameLoading} from "./game_loading";
 import {initActionLoading} from "./action_loading";
 
 const landing = document.getElementById("landing-page");
+const mixer = document.getElementById("sound-mixer");
+if (mixer) import('./mixer').then(({initMixer}) => initMixer(mixer));
 if (landing) initLanding(landing, Hooks.InvokeStage);
 
 initGameConfirmations();
@@ -55,7 +57,7 @@ window.addEventListener("phx:page-loading-stop", () => {
 
 // The public cover and draft share one document. The regular POST enters
 // /training with a player session before the first LiveSocket is created.
-if (!landing) {
+if (!landing && !mixer) {
   const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content");
   const liveSocket = new LiveSocket("/live", Socket, {
     hooks: {...Hooks, Formation, CommunityPager, ListingPager: {...ListingPager, hideTooltips}},
@@ -69,7 +71,7 @@ window.jQuery = $;
 window.$ = $;
 
 document.addEventListener('DOMContentLoaded', () => {
-  if (landing) return; // The draft binds its own tooltips when Play free opens it.
+  if (landing || mixer) return; // Both have their own controls.
   initTooltips();
   document.addEventListener('keydown', (event) => {
     const skillKeys = ['q', 'w', 'e', 'r', 'f'];

@@ -28,6 +28,12 @@ result =
     alt=""
     aria-hidden="true"
   />
+  <MobaWeb.V2.Components.GameComponents.formation
+    :if={@earned_league && length(@replay.radiant) == 3}
+    id="training-triumph"
+    heroes={Enum.map(@replay.radiant, & &1.hero)}
+    mode="triumph"
+  />
   <.promotion_crest :if={@earned_league} tier={@earned_league} />
   <div class="league-outcome-heading">
     <.victory_crest :if={won? && !@earned_league} />

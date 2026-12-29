@@ -194,7 +194,7 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
         turnDeadline: nil,
         fullReplay: true,
         lineups: lineups(replay, battle),
-        encounter: %{label: replay.label, duel: index},
+        encounter: encounter_info(replay, index, battle),
         trainingPlayback: %{enabled: enabled, frame: frame}
       })
 
@@ -273,6 +273,31 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
       skill: Engine.preselected_skill(control_turn),
       last_turn: List.last(battle.turns)
     )
+  end
+
+  # A duel can be opened directly or after a full navigation. Only the
+  # preceding pairing can leave marks on a hero who stayed on the field.
+  defp encounter_info(replay, 1, _battle), do: %{label: replay.label, duel: 1, entering: [], scars: []}
+
+  defp encounter_info(replay, index, battle) do
+    previous = Enum.at(replay.battles, index - 2)
+    sides = [{"left", battle.attacker_id}, {"right", battle.defender_id}]
+    {staying, arriving} = Enum.split_with(sides, fn {_, id} -> id in [previous.attacker_id, previous.defender_id] end)
+
+    scars =
+      for {side, id} <- staying,
+          turn <- previous.turns,
+          turn.defender.hero_id == id,
+          (turn.defender.damage || 0) > 0 do
+        %{
+          side: side,
+          number: turn.number,
+          code: if(turn.skill, do: turn.skill.code, else: "basic_attack"),
+          deep: !!(turn.skill && turn.skill.ultimate) || turn.defender.damage >= turn.defender.total_hp * 0.42
+        }
+      end
+
+    %{label: replay.label, duel: index, entering: Enum.map(arriving, &elem(&1, 0)), scars: Enum.take(scars, -2)}
   end
 
   # Use the current pairing, never the final health of the saved encounter.

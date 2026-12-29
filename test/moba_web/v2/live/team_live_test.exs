@@ -540,8 +540,13 @@ defmodule MobaWeb.V2.TeamLiveTest do
     assert has_element?(view, ".forged-battle-slot #attacker-item-#{legendary.id}.can-use")
     refute has_element?(view, "#attacker-item-#{epic.id}")
     assert has_element?(view, "#training-field[data-mode=battle]")
+    assert has_element?(view, "#combat-log-panel #battle-book[phx-update=ignore] canvas")
+    assert has_element?(view, "#battle-book #book-play", "Play page")
+    assert has_element?(view, "#battle-book #book-save", "Save page")
 
     scene = combat_scene(view)
+
+    assert %{"duel" => 1, "entering" => [], "scars" => []} = scene["encounter"]
 
     for {side, [active | reserves]} <- [{"left", encounter.radiant}, {"right", encounter.dire}] do
       unit = Enum.find(scene["units"], &(&1["side"] == side))
@@ -768,6 +773,7 @@ defmodule MobaWeb.V2.TeamLiveTest do
       {:ok, view, _} = live(conn, "/training?run=#{record.id}")
       assert has_element?(view, "#training-ascent[data-league='2'] #training-ascent-status", prompt)
       assert has_element?(view, "#training-ascent-status .ascent-status-league", "Gold")
+      assert has_element?(view, "#training-ascent[data-vista=silver]:not([data-climb])")
     end
   end
 
@@ -855,6 +861,10 @@ defmodule MobaWeb.V2.TeamLiveTest do
              "Spend all skill points to begin."
            )
 
+    assert has_element?(view, "#training-ascent[data-points-left='1'][data-vista=bronze] .ridge-lines .is-lit")
+    assert has_element?(view, "#training-ascent-status", "Spend 1 skill point")
+    assert has_element?(view, "#prepare-hero-2[data-ready=false][aria-controls=team-hero-panel-2]", "+1 point")
+    assert has_element?(view, "#league-skill-warning", "Upgrade")
     assert has_element?(view, "#league-skill-warning kbd", "SPACE")
 
     guide_action =
@@ -879,6 +889,8 @@ defmodule MobaWeb.V2.TeamLiveTest do
     view |> element("#team-2-hero-bar [data-hud-skill-index='0'] .hud-upgrade") |> render_click()
     assert TeamTraining.pending_skill_heroes(TeamRuns.state(TeamRuns.get!(scope, record.id))) == []
     refute has_element?(view, ".skill-guidance-arrow, .league-skill-warning")
+    assert has_element?(view, "#training-ascent[data-points-left='0'] [aria-label='Battle order']")
+    assert has_element?(view, "#training-ascent-status", "Silver challenge unlocked")
     assert has_element?(view, "#start-league-challenge:not([disabled])")
     view |> element("#team-2-start-league-challenge") |> render_click()
     [encounter] = TeamRuns.encounters(scope, record.id)
@@ -1013,6 +1025,7 @@ defmodule MobaWeb.V2.TeamLiveTest do
       {:ok, view, _} = live(conn, TrainingEncounters.path(encounter, 3))
       assert has_element?(view, "#training-battle-result[data-result=victory]")
       assert has_element?(view, "#training-continue[href='/teams/#{record.id}']", "View team")
+      assert %{"duel" => 3, "entering" => ["right"]} = combat_scene(view)["encounter"]
       refute has_element?(view, "#training-battle-result .team-result-spoils .text-info")
 
       if gold_room > 0 do
@@ -1268,6 +1281,8 @@ defmodule MobaWeb.V2.TeamLiveTest do
     assert has_element?(view, "#attack-button[data-hero='3'][disabled]")
 
     scene = combat_scene(view)
+    assert %{"duel" => 3, "entering" => ["left"], "scars" => scars} = scene["encounter"]
+    assert Enum.all?(scars, &(&1["side"] == "right"))
 
     view
     |> element("#combat-stage")
@@ -1576,6 +1591,7 @@ defmodule MobaWeb.V2.TeamLiveTest do
 
     refute has_element?(first_battle, "#training-battle-step-1")
     refute has_element?(first_battle, "#training-battle-result.is-promoted")
+    refute has_element?(first_battle, "#training-triumph")
 
     {:ok, second_battle, _} = live(conn, TrainingEncounters.path(e, 2))
     assert has_element?(second_battle, "#training-battle-result.is-stage-victory .victory-crest")
@@ -1590,6 +1606,11 @@ defmodule MobaWeb.V2.TeamLiveTest do
     assert has_element?(second_battle, "#team-opponent-step-#{second_enemy.id}[data-state=next][aria-disabled=false]")
     {:ok, last_battle, _} = live(conn, TrainingEncounters.path(e, length(e.battles)))
     assert has_element?(last_battle, "#training-battle-result.is-promoted[data-league='1'] #league-promoted-emblem")
+    assert has_element?(last_battle, "#training-triumph[data-mode=triumph]")
+
+    cast = last_battle |> element("#training-triumph") |> render() |> LazyHTML.from_fragment()
+    [units] = cast |> LazyHTML.query("#training-triumph") |> LazyHTML.attribute("data-units")
+    assert Enum.map(Jason.decode!(units), & &1["code"]) == Enum.map(e.radiant, & &1.hero.avatar.code)
     assert has_element?(last_battle, "#training-result-title", "Silver reached")
     refute has_element?(last_battle, "#training-battle-result.is-stage-victory")
     assert has_element?(last_battle, "#training-battle-result .league-stage-cleared", "cleared · You Win")

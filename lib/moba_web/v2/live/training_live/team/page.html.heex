@@ -38,6 +38,17 @@
           heroes={Enum.map(TeamTraining.team(@run), & &1.hero)}
           selected={Enum.find_index(@run.order, &(&1 == @initial_hero))}
         />
+        <button
+          id="camp-sound"
+          class="faultline-sound"
+          type="button"
+          aria-label="Training sounds"
+          data-training-sound
+          phx-update="ignore"
+          hidden
+        >
+          <span>Sound on</span>
+        </button>
         <.hero_panel
           :for={hero <- TeamTraining.team(@run)}
           record={@record}

@@ -458,6 +458,8 @@ defmodule MobaWeb.V2.CombatSceneTest do
     scene = CombatScene.build(%{battle | turns: [turn]}, initial, initial, nil)
     assert hd(scene.events).flag == "Charging"
     [left, right] = scene.units
+    assert right.barrier == "all"
+    refute left.barrier
     assert [%{code: "echo_stomp", image: image, tooltip: text}] = left.activeEffects
     assert image =~ "echo_stomp.png"
     assert text =~ "charging"

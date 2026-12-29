@@ -796,13 +796,17 @@
   .fl-turn { margin: 0; position: absolute; left: 50%; top: 16px; transform: translateX(-50%); z-index: 2; display: flex; gap: 3px; align-items: center; }
   .fl-strip { display: none; }
 
+  // Lay out the final HUD immediately. Keep the static portraits until
+  // the canvas has drawn its first frame, including on a slow connection.
   &:has(#training-field.is-rendered) {
+    .stage-art, .stage-art-shade, .stage-rift, .stage-control-vfx, .stage-world::before,
+    .stage-centerpiece, .stage-vfx { display: none; }
+  }
+  &:has(#training-field:not(.is-unavailable)) {
     .stage-world {
       isolation: isolate; overflow: hidden; min-height: 0; background: var(--fl-base) !important;
       grid-template-columns: repeat(2,minmax(0,1fr));
     }
-    .stage-art, .stage-art-shade, .stage-rift, .stage-control-vfx, .stage-world::before,
-    .stage-centerpiece, .stage-vfx { display: none; }
     #training-field {
       top: 32px; bottom: calc(var(--fl-tools) - 46px);
       &::after {
@@ -837,13 +841,17 @@
     .fl-crest {
       position: absolute; left: 50%; bottom: 13px; transform: translateX(-50%); display: grid; text-align: center; justify-items: center; gap: 3px;
       color: var(--fl-accent); text-shadow: 0 1px 4px #01020a, 0 0 9px #020712; isolation: isolate;
+      width: 10.8%; grid-template-columns: minmax(0,1fr);
       &::before {
         content: ''; position: absolute; inset: -28px -50px; z-index: -1;
         background: radial-gradient(ellipse closest-side,#070b15ee,#0b0d18aa 50%,transparent);
       }
       svg { width: clamp(65px,7vw,106px); height: auto; }
-      strong { font: 400 clamp(17px,1.5vw,26px)/1 var(--fl-display); color: #fff2d8; letter-spacing: .065em; text-transform: uppercase; }
-      span { font: 800 clamp(10px,.95vw,13px)/1.15 'Nunito',sans-serif; letter-spacing: .2em; text-transform: uppercase; }
+      strong { font: 400 clamp(13px,1.39vw,26px)/1 var(--fl-display); color: #fff2d8; letter-spacing: .035em; text-transform: uppercase; text-wrap: balance; }
+      span { font: 800 clamp(9px,.87vw,13px)/1.15 'Nunito',sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+      @media (min-width: 768px) and (max-width: 924px) {
+        span { font-size: 8px; letter-spacing: .04em; }
+      }
     }
     &[data-presenting=true] {
       .fl-strip { opacity: 0; }
@@ -954,15 +962,21 @@
     .stage-tools { justify-content: space-between; gap: 4px; }
     .stage-speed-options button { padding-inline: 6px; font-size: 11px; gap: 3px; }
     .stage-tool { padding: 7px; font-size: 11px; }
-    &:has(#training-field.is-rendered) {
+    &:has(#training-field:not(.is-unavailable)) {
       .fl-strip { inset-inline: 3.5%; }
       .fl-roster { gap: 3px; flex-direction: row; align-items: center; }
       .fl-roster[data-roster=right] { flex-direction: row-reverse; align-items: center; }
       .fl-strip { align-items: start; padding-top: 89px; }
       #training-field { top: 40px; }
-      .fl-crest { bottom: 100px; max-width: 46vw; gap: 2px; }
-      .fl-crest strong { font-size: 11px; letter-spacing: .07em; }
-      .fl-crest span { font-size: 9px; letter-spacing: .12em; }
+      .fl-crest {
+        bottom: calc(var(--fl-tools) + 7px); width: max-content; max-width: 75vw;
+        display: flex; align-items: center; gap: 6px; padding: 4px 16px;
+        background: linear-gradient(90deg,transparent,#080c18e6 14% 86%,transparent);
+        svg { width: 25px; order: 1; }
+        strong { font-size: 13px; letter-spacing: .045em; }
+        span { order: 2; font-size: 10px; }
+      }
+      &:has(#training-step-prompt:not([hidden])) .fl-crest { visibility: hidden; }
       .stage-control-labels { top: 128px; left: 6%; gap: 3px; }
       .stage-right .stage-control-labels { left: auto; right: 6%; }
       .stage-world:has([data-roster=left] span:only-child) .stage-left .stage-control-labels,
@@ -1228,10 +1242,9 @@
 @media(min-width: 1000px) {
   .game-page #team-training-page .team-hero-panel > .roshan-challenge { grid-column: 1/-1; }
 }
-// Keep commands above playback and the log when the footer is too
-// narrow to fit both automatic play controls between the two fighters.
+// Stack the automatic controls when the center is too narrow.
 @media(max-width: 1099px) {
-  .game-page #battle-page:has(#training-field.is-rendered) {
+  .game-page #battle-page:has(#training-field:not(.is-unavailable)) {
     gap: 6px;
     .combat-stage-shell,.combat-stage { display: contents; }
     #battle-bar { order: 1; }

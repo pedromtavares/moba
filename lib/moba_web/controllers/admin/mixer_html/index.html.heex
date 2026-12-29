@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content={get_csrf_token()} />
+    <title>Sound mixer · Browser MOBA Admin</title>
+    <link rel="icon" href={~p"/images/favicon.png"} />
+    <link rel="stylesheet" href={~p"/css/app.css"} />
+    <script defer src={~p"/js/app.js"}>
+    </script>
+  </head>
+  <body class="mixer-page">
+    <main id="sound-mixer">
+      <header class="mix-head" style="--mix-sky: url('/images/faultline/platinum.webp')">
+        <a href={~p"/admin"} class="mix-back"><.icon name="game-back" /> Browser MOBA <span>Admin</span></a>
+        <h1>Sound <em>mixer</em></h1>
+        <p>Preview changes here. Saved gains take effect when players reload the game.</p>
+      </header>
+      <.form for={@form} id="mixer-form" action={~p"/admin/mixer"} method="put" novalidate>
+        <div class="mix-tools">
+          <div class="mix-controls">
+            <div class="mix-search">
+              <.input
+                type="search"
+                id="mix-search"
+                name="search"
+                value=""
+                class="mix-field"
+                placeholder="Find a sound…"
+                aria-label="Find a sound"
+                autocomplete="off"
+              />
+            </div>
+            <span id="mix-status" role="status" aria-live="polite">Loading waveforms…</span>
+            <button type="button" id="mix-discard" disabled>Discard changes</button>
+            <button type="submit" id="mix-save" disabled>Save for the game</button>
+          </div>
+          <nav class="mix-sections" aria-label="Sound sections">
+            <button type="button" id="mix-all" data-filter="all" aria-pressed="true">All <span>{@count}</span></button>
+            <button
+              :for={section <- @sections}
+              type="button"
+              id={"mix-filter-#{section.id}"}
+              data-filter={section.id}
+              aria-pressed="false"
+            >
+              {section.label} <span>{length(section.sounds)}</span>
+            </button>
+          </nav>
+        </div>
+        <div class="mix-key">
+          <span><i></i> Preview <i></i> Saved <i></i> −12 dBFS</span>
+          <span>Peak and RMS in dBFS · Before the limiter · <span id="mix-master"></span></span>
+        </div>
+        <div class="mix-list">
+          <section
+            :for={section <- @sections}
+            id={"mixer-#{section.id}"}
+            class="mix-section"
+            data-section={section.id}
+            aria-labelledby={"mix-heading-#{section.id}"}
+          >
+            <header class="mix-grid">
+              <h2 id={"mix-heading-#{section.id}"}><.icon name={section.icon} /> {section.label}</h2>
+              <div class="mix-wave-title">Waveform</div>
+              <div class="mix-meters"><span>Peak</span><span>RMS</span></div>
+              <div class="mix-gain-title">Gain <span>dB</span></div>
+            </header>
+            <article
+              :for={sound <- section.sounds}
+              id={"mix-#{sound.code}"}
+              class="mix-grid mix-row"
+              data-code={sound.code}
+              data-passive={to_string(!!(sound.skill && sound.skill.passive))}
+              data-saved={@form.params[sound.code] || 0}
+              aria-labelledby={"mix-name-#{sound.code}"}
+            >
+              <div class="mix-identity">
+                <button
+                  type="button"
+                  class="mix-play"
+                  id={"mix-play-#{sound.code}"}
+                  aria-label={"Play #{sound.name}"}
+                  aria-pressed="false"
+                  disabled
+                >
+                  <img
+                    :if={sound.skill && sound.skill.image}
+                    src={GH.image_url(sound.skill)}
+                    alt=""
+                    width="50"
+                    height="50"
+                    loading="lazy"
+                  />
+                  <.icon name="game-play" />
+                </button>
+                <div>
+                  <h3 id={"mix-name-#{sound.code}"}>{sound.name}</h3>
+                  <div class="mix-meta">
+                    <span data-duration></span>
+                    <span data-voice></span>
+                    <.input
+                      :if={sound.code == "rupture"}
+                      type="select"
+                      id="mix-rupture-source"
+                      name="weapon"
+                      class="mix-weapon"
+                      value="blade"
+                      aria-label="Rupture weapon"
+                      options={[{"Blade", "blade"}, {"Blunt", "blunt"}, {"Magic", "magic"}, {"Shot", "shot"}]}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div class="mix-wave">
+                <canvas height="64" aria-label={"#{sound.name} waveform"} role="img"></canvas>
+                <i data-playhead hidden></i>
+                <span data-cursor hidden></span>
+                <button type="button" id={"mix-retry-#{sound.code}"} class="mix-retry" hidden>Retry loading</button>
+              </div>
+              <div class="mix-meters">
+                <span data-peak aria-label="Peak in dBFS">—</span>
+                <span data-rms aria-label="RMS in dBFS">—</span>
+              </div>
+              <div class="mix-gain">
+                <input
+                  id={"mix-slider-#{sound.code}"}
+                  class="mix-slider"
+                  type="range"
+                  aria-label={"#{sound.name} gain in dB"}
+                  min={@low}
+                  max={@high}
+                  step="0.1"
+                  value={@form.params[sound.code] || 0}
+                />
+                <.input
+                  type="number"
+                  id={"mix-value-#{sound.code}"}
+                  name={"gains[#{sound.code}]"}
+                  class="mix-value"
+                  aria-label={"#{sound.name} exact gain in dB"}
+                  min={@low}
+                  max={@high}
+                  step="0.1"
+                  value={@form.params[sound.code] || 0}
+                  required
+                />
+                <button
+                  type="button"
+                  id={"mix-reset-#{sound.code}"}
+                  class="mix-reset"
+                  title="Reset to 0 dB"
+                  aria-label={"Reset #{sound.name} to 0 dB"}
+                >
+                  <.icon name="game-refresh" />
+                </button>
+              </div>
+            </article>
+          </section>
+          <div id="mix-empty" hidden>
+            No sounds match your filters. <button type="button" id="mix-clear">Clear filters</button>
+          </div>
+        </div>
+      </.form>
+      <noscript>Enable JavaScript to load the waveforms and preview sounds.</noscript>
+    </main>
+  </body>
+</html>

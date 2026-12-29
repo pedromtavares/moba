@@ -1,7 +1,11 @@
+import {direction} from './direction.js';
+import {stateSound, voices} from './mix.js';
+
 // The saved turn is the only source of outcomes. Both the canvas and the
 // mixer consume this timeline, in milliseconds at Fast speed.
 export const traps = new Set(['dream_coil', 'psionic_trap', 'remote_mines']);
 export const channels = new Set(['assassinate', 'illuminate', 'echo_stomp']);
+export const panelName = unit => unit.code === 'boss' ? 'Roshan' : unit.avatar;
 export const statusNames = {
   stunned: 'Stunned', silenced: 'Silenced', disarmed: 'Disarmed', evaded: 'Evaded',
   executed: 'Executed', invulnerable: 'Immune', physically_invulnerable: 'Guarded',
@@ -55,23 +59,15 @@ export function sequence(event, units) {
   const skill = basic ? weapon : code;
   const tracks = [];
   const sounds = [];
-  function sound(name, time, side, volume, rate = 1) {
-    if (name === 'rupture') {
-      // Reflection answers the hit with the same timbre across the seam.
-      sounds.push({name: weapon, side, time, volume, rate: .8},
-        {name: weapon, side: opposite(side), time: time + 128, volume: volume * .84, rate: 1.28});
-    } else sounds.push({name, time, side, volume, rate});
-  }
 
   // The first cast plants the trap. Only a saved release can detonate it.
   if (!stunned) {
     const phase = charging ? 'charge' : traps.has(code) && !event.preview ? 'plant' : 'cast';
     tracks.push({side: actor, code: skill, phase, time: contact, length: recovery});
     if (charging) {
-      sound('charging', 0, actor, .66);
+      sounds.push(stateSound('charging', actor));
     } else if (!basic || (flag !== 'Miss' && flag !== 'Evaded')) {
-      sound(skill, contact - (basic ? 42 : 27), actor, phase === 'plant' ? .34 : basic ? .68 : .9,
-        phase === 'plant' ? 1.44 : 1);
+      sounds.push(...voices(skill, basic ? 'basic' : phase, weapon, actor, contact - (basic ? 42 : 27)));
     }
   }
   let step = 0;
@@ -79,16 +75,15 @@ export function sequence(event, units) {
     if (cue.code === code && cue.side === actor && cue.phase !== 'release' && !stunned) continue;
     const delayed = cue.phase === 'release';
     const time = delayed ? 75 : contact + 26 + Math.min(step++, 3) * 41;
-    const pulse = cue.phase === 'pulse';
     tracks.push({...cue, time, length: delayed ? 285 : recovery * .64});
-    sound(cue.code, time, cue.side, delayed ? .74 : pulse ? .27 : .46, pulse ? 1.13 : 1);
+    sounds.push(...voices(cue.code, cue.phase, weapon, cue.side, time));
   }
   let offset = 0;
   for (const {code: status, side} of signals) {
     if (status === 'charging' || !Object.hasOwn(statusNames, status)) continue;
     const dodge = status === 'evaded' || status === 'miss';
     const time = contact + (dodge ? -48 : 44 + Math.min(offset++, 3) * 53);
-    sound(status, time, side, dodge ? .85 : status === 'null_armor' ? .26 : .61);
+    sounds.push(stateSound(status, side, time));
   }
 
   const landed = event.after[target].hp < event.before[target].hp;
@@ -96,6 +91,6 @@ export function sequence(event, units) {
     (code === 'laguna_blade' && hero.code === 'lina' && units.some(unit => unit.code === 'tusk')) ||
     (code === 'walrus_punch' && hero.code === 'tusk' && units.some(unit => unit.code === 'lina'))
   );
-  return {event, actor, target, stunned, charging, basic, ultimate, cutIn, lead, contact,
+  return {event, shot: direction(event), actor, target, stunned, charging, basic, ultimate, cutIn, lead, contact,
     recovery, duration: contact + recovery, tracks, sounds, clash};
 }

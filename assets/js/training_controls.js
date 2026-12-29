@@ -135,6 +135,23 @@ export function initTrainingControls(requestFullscreen = () => {}) {
     control.click();
   });
 
+  document.addEventListener('team:prepare-hero', event => requestAnimationFrame(() => {
+    const panel = event.target;
+    if (!visible(panel)) return;
+    const build = panel.querySelector('.hud-build');
+    const choice = build?.querySelector('.hud-upgrade');
+    const anchor = choice || build;
+    if (!visible(anchor)) return;
+    anchor.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    choice?.focus({preventScroll: true});
+    if (choice && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      build.querySelectorAll('.hud-upgrade').forEach(link => {
+        link.animate([{transform: 'translateY(0)'}, {transform: 'translateY(-6px)'}, {transform: 'translateY(0)'}],
+          {duration: 460, easing: 'ease-out'});
+      });
+    }
+  }));
+
   document.addEventListener('phx:update', refresh);
   document.addEventListener('team:hero-switched', () => requestAnimationFrame(() => {
     refresh();

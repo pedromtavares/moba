@@ -1,0 +1,213 @@
+// The path and crests share the same grid cell. Only the league challenge
+// gets the full map. Scouting and history keep their short progress track.
+.game-page #team-training-page .team-hero-panel .training-ascent.is-challenge-stage[data-climb] {
+  display: grid; gap: 0; grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto minmax(200px,1fr) auto auto;
+  height: auto; min-height: 0; align-self: stretch;
+  padding: clamp(12px,1.9svh,24px) clamp(9px,1.45vw,28px) 0;
+  container: climb / inline-size;
+  .ascent-vista {
+    img { height: 76%; object-position: 71% 49%; }
+    &::before {
+      background: linear-gradient(#071021bc,#120c1930 22%,#0b0d1d52 38%,#0b1122f9 69%,#0a101d);
+    }
+    &::after { background: radial-gradient(ellipse at 56% 35%,#ffd99082,transparent 42%); }
+  }
+  .ascent-heading > div:first-child { padding-top: 0; text-align: left; }
+  .ascent-kicker { justify-content: start; }
+  .ascent-eyebrow { font-size: clamp(10px,1.72cqw,15px); }
+  .ascent-heading h2 { text-align: left; font-size: clamp(22px,min(9.8cqw,6.6svh),80px); margin: 3px 0 0; }
+  &[data-goal="6"] .ascent-heading h2 { font-size: clamp(19px,min(7.5cqw,6.6svh),74px); }
+  .ascent-guest-sign-in { inset: 12px 10px auto auto; }
+  .ridge-lines, .ascent-track {
+    grid-area: 2 / 1; position: relative; margin: 0; width: 100%; height: 100%;
+    overflow: visible; align-self: stretch;
+  }
+  .ridge-lines {
+    pointer-events: none; fill: none;
+    path { stroke: #21111e98; stroke-width: 6; stroke-linecap: round; }
+    path + path { stroke: #fff2bfce; stroke-dasharray: 3 6; stroke-width: 2.5; }
+    .is-travelled, .is-lit {
+      path { stroke: #fc8b2f9c; stroke-width: 8; }
+      path + path { stroke: #fff3bc; stroke-dasharray: none; stroke-width: 3; }
+    }
+    .is-lit path + path { stroke-dasharray: 12 5; }
+  }
+  .ascent-track {
+    display: block; container: ridge / size;
+    --crest: min(17cqw,32cqh,154px);
+    --titles: clamp(17px,min(4.5cqw,11cqh),37px);
+  }
+  &[data-goal="5"] .ascent-track { --crest: min(14.8cqw,29cqh,140px); --titles: clamp(15px,3.5cqw,32px); }
+  &[data-goal="6"] .ascent-track { --crest: min(13.3cqw,26cqh,130px); --titles: clamp(13px,3cqw,26px); }
+  .ascent-track .ascent-rank {
+    position: absolute; z-index: 1; top: var(--y); left: var(--x);
+    width: 23%; transform: translate(-50%,calc(-.5 * var(--crest)));
+    &::before { display: none; }
+    .ascent-emblem {
+      height: var(--crest); isolation: isolate;
+      &::before { max-width: 100%; }
+    }
+    .league-logo { height: 76%; opacity: .87; filter: drop-shadow(0 5px 5px #030718bd); }
+    .ascent-rank-name {
+      margin: 0; color: #eeeaf0; text-transform: uppercase; transform: skew(-5deg);
+      font: 400 var(--titles)/1 var(--fl-display); letter-spacing: .035em; white-space: nowrap;
+      text-shadow: 0 2px 2px #05081c,0 1px 9px #05081c;
+    }
+    &.is-current, &.is-next {
+      .league-logo { opacity: 1; height: 96%; }
+      .ascent-rank-name { color: #ffdf98; }
+    }
+    &.is-next {
+      .league-logo { height: 116%; filter: drop-shadow(0 0 12px #e7eff7ab) drop-shadow(0 4px 5px #121024); }
+      .ascent-rank-name { color: #fffae5; margin-top: .22em; }
+      .ascent-emblem::after {
+        content: ''; position: absolute; height: 132%; aspect-ratio: 1; border-radius: 50%;
+        border: 1px dashed #fff7d980; z-index: -1;
+        background: radial-gradient(circle,#fff7d9a1,transparent 70%);
+      }
+    }
+    .ascent-rank-caption { font-size: clamp(9px,1.75cqw,14px); line-height: 1.1; margin-top: 5px; }
+    .ascent-turns { gap: 3px; margin-top: 3px; }
+    .ascent-pip { width: 1.65cqw; height: 5px; }
+    .ascent-turns small { font-size: clamp(10px,1.7cqw,14px); margin-left: 3px; }
+  }
+  &[data-goal="6"] .ascent-rank:last-child .ascent-rank-name {
+    // The last crest sits at 91% of the path. Keep the longer title inside it.
+    width: max-content; justify-self: end; margin-right: 2.5cqw;
+  }
+  .ascent-objective {
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    padding: 4px 0 clamp(13px,2.6svh,32px); gap: clamp(10px,1.85svh,22px);
+    .ascent-status, .climb-heading {
+      font: 400 clamp(29px,min(7.6cqw,5.4svh),62px)/1.05 var(--fl-display);
+      letter-spacing: .025em; color: #fff2d5; text-shadow: -2px 2px #744626,0 4px 9px #060614;
+      transform: skew(-5deg); margin: 0; text-transform: uppercase;
+    }
+    .climb-step {
+      font: 950 clamp(10px,1.92cqw,15px)/1 'Nunito',sans-serif;
+      text-transform: uppercase; letter-spacing: .19em; color: #ffcd70; margin: 0 0 7px;
+    }
+    .ascent-rules { font: 750 clamp(14px,2.63cqw,21px)/1.25 'Nunito',sans-serif; color: #e9e3df; }
+  }
+  @media(max-width:999px) {
+    grid-template-rows: auto clamp(195px,55vw,300px) auto auto;
+    .ascent-vista img { height: 69%; }
+    .ascent-guest-sign-in { top: 7px; right: 3px; padding-inline: 6px; }
+    .ascent-utilities { justify-content: space-between; }
+  }
+  .ascent-utilities { grid-column: 1; padding-block: 5px; min-height: 45px; gap: 9px; flex-wrap: wrap; }
+}
+
+.game-page #team-training-page .training-ascent[data-climb] {
+  .climb-lineup {
+    width: min(100%,665px); display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: clamp(4px,.95cqw,9px); padding: 0 4px;
+  }
+  .climb-hero {
+    position: relative; isolation: isolate; padding: 0 4px 7px; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: end; align-items: center;
+    height: clamp(78px,min(19cqw,12.5svh),150px);
+    border: 0; border-block: 1px solid #a9c7f969; background: #201d27; color: #fff1d3;
+    clip-path: polygon(8% 0,100% 0,92% 100%,0 100%); text-shadow: 0 2px 5px #04040a;
+    img, &::after { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; }
+    img { object-fit: cover; object-position: 50% 35%; }
+    &::after { content: ''; background: linear-gradient(transparent 20%,#121527ab 60%,#050d1d); }
+    b {
+      position: absolute; top: 0; right: 0; padding: 3px 9% 6px 8%;
+      font: italic 400 clamp(16px,3.38cqw,27px)/1 var(--fl-display); color: #fff0c5;
+      background: #091327de; clip-path: polygon(14% 0,100% 0,100% 91%,0 100%);
+    }
+    strong { font: 400 clamp(14px,3.45cqw,28px)/1 var(--fl-display); letter-spacing: .02em; text-transform: uppercase; }
+    span { font: 950 clamp(12px,2.12cqw,19px)/1.1 'Nunito',sans-serif; color: #ffdc86; margin-top: 4px; }
+    .climb-ready { color: #8ee3ca; }
+    &[data-ready=false] { border-color: #ffd375; border-bottom-width: 3px; }
+    &[data-ready=false]::after { background: linear-gradient(transparent 15%,#1c0a0bcd 63%,#542702); }
+    &[data-chosen=true], &:hover, &:focus-visible {
+      border-color: #fff0bd;
+      &::after { box-shadow: inset 0 3px #fff0ac,inset 0 8px 20px #ffca635e; }
+    }
+    &:hover img, &:focus-visible img { transform: scale(1.07); }
+    &:focus-visible { outline: none; filter: brightness(1.35); }
+  }
+  .ascent-challenge-action {
+    width: 100%; filter: drop-shadow(0 3px 10px #ffa93730);
+    .ascent-challenge:disabled { display: none; }
+    .ascent-challenge:enabled, .league-skill-warning {
+      position: relative; display: flex; justify-content: center; align-items: center; gap: .48em;
+      border: none; border-radius: 0; margin: 0; min-width: 0; max-width: 100%;
+      width: min(94%,590px); min-height: clamp(55px,7.55svh,94px);
+      background: linear-gradient(108deg,#df913f,#ffda8e 41%,#ffebb6 67%,#ecab57);
+      clip-path: polygon(4% 0,100% 0,96% 100%,0 100%); cursor: pointer;
+      color: #2b160e; text-shadow: none; text-transform: uppercase;
+      padding: 9px 4%; font: 400 clamp(20px,min(5.25cqw,4svh),42px)/1.02 var(--fl-display);
+      box-shadow: inset 0 2px #fff1b9, inset 0 -4px #ae6333;
+      letter-spacing: .035em; animation: none;
+      &:hover, &:focus-visible { background: #fff0bb; transform: translateY(-2px); }
+      .loading-text { gap: .48em; }
+      .ui-icon { width: .88em; height: .88em; flex-shrink: 0; }
+      kbd {
+        padding: .29em .44em; font: 1000 clamp(10px,2cqw,15px)/1 'Nunito',sans-serif;
+        color: #ffedb9; background: #402821; text-shadow: none; border: 0;
+      }
+    }
+  }
+  @media(max-width:999px) {
+    .ascent-heading .ascent-guest-sign-in { font-size: 11px; }
+    .ascent-guest-sign-in span { font-size: 0; }
+    .ascent-guest-sign-in strong { font-size: 12px; }
+    .ascent-challenge-action :is(.ascent-challenge:enabled,.league-skill-warning) kbd { display: none; }
+  }
+  @container climb (max-width: 535px) {
+    .ascent-rank-caption span, .ascent-turns small { display: none; }
+    .ascent-track .ascent-rank .ascent-rank-name { letter-spacing: .01em; }
+    .climb-hero strong { font-size: clamp(13px,3.18cqw,17px); max-width: 87%; }
+    .ascent-guest-sign-in span { font-size: 0; }
+    .ascent-guest-sign-in strong { font-size: 12px; }
+  }
+}
+
+.game-page #team-training-page :is(#hero-bar,.hero-bar) .hud-build {
+  .league-hud-skill-arrow { display: none; }
+  .hud-upgrade {
+    isolation: isolate; border-radius: 3px; position: relative; scroll-margin-block: 25px;
+    box-shadow: 0 0 0 2px #ffce60, 0 0 15px #ff9236b3, 0 -7px 25px #ffbc4d60;
+    .skill-img.can-level { border-color: #fff2be !important; animation: none; }
+    &::before, &::after { content: ''; position: absolute; pointer-events: none; }
+    &::after {
+      inset: 0; border-radius: 2px; box-shadow: inset 0 -9px 16px #ffbb3994;
+      background: linear-gradient(113deg,transparent 36%,#ffea9b57 46%,#fffac1bf 50%,#ffe09364 54%,transparent 61%);
+      background-position: 105% 0; background-size: 350% 100%;
+    }
+    &::before {
+      bottom: 90%; height: 38%; width: 98%; left: 1%; z-index: -1;
+      background: radial-gradient(ellipse at center bottom, #ffe69d92, transparent 68%);
+    }
+    .hud-upgrade-plus {
+      z-index: 2; display: grid; place-items: center;
+      background: linear-gradient(#fffacd,#ffcd58); color: #351705;
+      border: 1px solid #fff2b3; text-shadow: none;
+      box-shadow: 0 2px 4px #1c0d0ae8,0 0 13px #ffb528;
+    }
+    .hud-skill-hotkey { z-index: 2; color: #fff4d3; }
+    &:is(:hover,:focus) { box-shadow: 0 0 0 3px #fff8cb,0 0 26px #ffad30; }
+  }
+  .skills-container:not(.editing):has(.hud-upgrade) .skill-container > .skill-img {
+    filter: saturate(.64) brightness(.8);
+  }
+  .hud-skill-points { color: #ffe19e; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .game-page #team-training-page {
+    .ridge-lines .is-lit path + path { animation: climb-travel 4s linear infinite; }
+    .ascent-track .is-next .ascent-emblem::after { animation: climb-orbit 52s linear infinite; }
+    .climb-hero img { transition: transform .25s; }
+    .hud-build .hud-upgrade {
+      &::after { animation: level-light 3.35s ease-out infinite; }
+      &::before { animation: crest-light 1.7s ease-in-out infinite alternate; }
+    }
+  }
+}
+@keyframes level-light { 0%,8% { background-position: 105% 0; } 43%,100% { background-position: -5% 0; } }
+@keyframes climb-travel { to { stroke-dashoffset: -34; } }
+@keyframes climb-orbit { to { transform: rotate(360deg); } }

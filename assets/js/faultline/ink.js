@@ -113,39 +113,6 @@ export function createInk(ctx, W, H, dpr = 1) {
     ctx.restore();
   }
 
-  function energy(start, end, t, scale = 1, gold = false) {
-    const [x, y] = start,
-      [u, v] = end,
-      D = hypot(u - x, v - y) || 1;
-    const nx = (v - y) / D,
-      ny = (x - u) / D;
-    const color = gold ? '#ffab4c' : '#6ecaff',
-      width = max(1.1, unit * scale);
-    for (let i = 0; i < 3; i++) {
-      const a = [x, y];
-      const key = 11 * i + floor(t * 24) * .576;
-      for (let j = 1; j < 20; j++) {
-        const f = j / 20;
-        const off = (.67 * random(j + key) + .33 * random(j - 1 + key) - .5) * sin(f * PI) * min(85 * unit, D * .16) * (i === 0 ? .57 : 1.18);
-        const ax = lerp(x, u, f) + off * nx,
-          ay = lerp(y, v, f) + off * ny;
-        a.push(ax, ay);
-        if (j % 5 === 2) {
-          const branch = [ax, ay];
-          const sign = random(key + j + .31) < .5 ? -1 : 1;
-          for (let k = 1; k <= 4; k++) {
-            const l = D * sign * (.015 + .018 * random(key + j * k)) * k;
-            branch.push(ax + l * nx + (u - x) * k * random(j + k + key) * .029, ay + l * ny + (v - y) * k * random(j + k + key) * .029);
-          }
-          poly(branch, null, (gold ? '#ffda9e' : '#a4e3ff') + 'c0', width * .38, false);
-        }
-      }
-      a.push(u, v);
-      poly(a, null, color + '63', width * (i === 0 ? 4 : 1.83), false);
-      poly(a, null, i === 2 ? '#ffe6ab' : '#fffefa', width * (i === 0 ? 1.42 : .63), false);
-    }
-  }
-
   function dust(t, hot, weight = 1) {
     const n = slim ? 28 : 50;
     const direction = hot ? 1 : -1;
@@ -410,7 +377,6 @@ export function createInk(ctx, W, H, dpr = 1) {
     over,
     halftone,
     inkRays,
-    energy,
     dust,
     charge,
     shards,

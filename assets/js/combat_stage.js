@@ -56,12 +56,17 @@ export default {
     });
     this.el.querySelectorAll('[data-stage-effects]').forEach(row => this.effectObserver.observe(row));
     this.formation = this.mountFormation?.(this.el.querySelector('#training-field'));
+    this.reader = this.mountReader?.(this);
     this.reset(JSON.parse(this.el.dataset.scene));
   },
 
   updated() {
+    // LiveView merges data attributes even on a phx-update="ignore" root.
+    // A speed or log patch must not expose the result during a held replay.
+    this.el.dataset.playbackSpeed = this.speed;
+    this.el.dataset.presenting = String(this.busy);
     const scene = JSON.parse(this.el.dataset.scene);
-    if (scene.id !== this.scene.id) return this.reset(scene);
+    if (scene.id !== this.scene.id || (this.reader && scene.events.length < this.scene.events.length)) return this.reset(scene);
     this.scene = scene;
     this.renderTurnClock();
     this.renderLogToggle();
@@ -76,6 +81,7 @@ export default {
   disconnected() { this.cancel(); this.settle(); },
   reconnected() { this.trainingFrame = null; this.trainingReady(); },
   destroyed() {
+    this.reader?.destroy();
     this.formation?.destroy();
     this.cancel();
     this.effectObserver.disconnect();
@@ -87,6 +93,8 @@ export default {
 
   reset(scene) {
     this.cancel();
+    this.trainingFrame = null;
+    this.reader?.dialog.close();
     this.scene = scene;
     this.actions = {};
     this.activeEffects = {};
@@ -98,16 +106,22 @@ export default {
 
   trainingReady() {
     const playback = this.scene.trainingPlayback;
-    if (!playback?.enabled || this.busy || playback.frame === this.trainingFrame ||
-        playback.frame === this.pendingTrainingFrame?.frame) return;
+    if (this.busy) return;
+    if (!playback?.enabled) return this.reader?.clear();
+    if (playback.frame === this.trainingFrame || playback.frame === this.pendingTrainingFrame?.frame) return;
     const frame = playback.frame;
+    const hold = () => this.reader && this.scene.events.length && this.reader.hold(frame, () => this.trainingReady());
+    if (hold()) return;
     const pending = {frame};
     this.pendingTrainingFrame = pending;
     const epoch = this.epoch;
-    this.wait(this.scene.finished ? 650 : 160).then(() => {
+    const linger = this.reader && this.speed === 'normal' && this.scene.events.length ? 515 : 160;
+    const advanced = this.reader?.approved === frame;
+    this.wait(advanced ? 0 : this.scene.finished ? 650 : linger).then(() => {
       if (this.pendingTrainingFrame !== pending) return;
       this.pendingTrainingFrame = null;
       if (epoch !== this.epoch || !this.scene.trainingPlayback?.enabled || this.scene.trainingPlayback.frame !== frame) return;
+      if (this.busy || hold()) return;
       const target = this.el.closest('[data-training-encounter]');
       if (target) {
         this.trainingFrame = frame;
@@ -162,6 +176,8 @@ export default {
   },
 
   cancel() {
+    this.reader?.clear();
+    this.endStep?.();
     this.formation?.stop?.();
     if (this.logScrollFrame) cancelAnimationFrame(this.logScrollFrame);
     this.epoch++;
@@ -184,7 +200,6 @@ export default {
     this.speedButtons.forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.speedChoice === this.speed));
     });
-    this.replayButton.disabled = this.speed === 'instant';
   },
 
   setUnits(units) {
@@ -293,8 +308,9 @@ export default {
     this.el.dataset.presenting = 'false';
     this.el.dataset.next = this.scene.finished ? '' : this.scene.next;
     this.setUnits(this.scene.units);
-    this.formation?.show(this.scene.units, {victory: this.scene.finished && this.scene.winner === 'left'});
-    this.formation?.lineups?.(this.scene);
+    this.formation?.show(this.scene.units, {
+      scene: this.scene, victory: this.scene.finished && this.scene.winner === 'left'
+    });
     this.el.querySelector('[data-stage-status]').textContent = this.scene.status;
     this.el.querySelector('[data-stage-context]').textContent = this.scene.context;
     this.el.querySelector('[data-stage-initiated]').textContent = `Started by ${this.scene.initiator}`;
@@ -308,6 +324,7 @@ export default {
     this.renderActions(this.scene.events);
     this.el.querySelector('[data-stage-turn]').textContent = this.scene.events.length + (this.scene.finished ? 0 : 1);
     this.replayButton.hidden = !last;
+    this.replayButton.disabled = this.speed === 'instant';
     const result = this.el.querySelector('[data-stage-result]');
     result.hidden = !this.scene.finished;
     result.dataset.winner = this.scene.winner || 'draw';
@@ -332,12 +349,16 @@ export default {
   },
 
   headline(event) {
-    this.renderAction(event.actor, event);
+    if (this.reader && !this.motion.matches && !document.hidden) {
+      this.el.querySelector('[data-stage-status]').textContent = event.name + ' · ' + event.skill;
+    } else this.renderAction(event.actor, event);
     this.el.querySelector('[data-stage-turn]').textContent = event.number;
   },
 
   renderLogToggle() {
     const expanded = this.el.dataset.logExpanded === 'true';
+    this.reader?.syncReading();
+    this.formation?.log?.(this.scene, expanded, this.busy ? 0 : speedDurations[this.speed]);
     const toggles = [...this.el.querySelectorAll('[data-stage-log-toggle]')];
     const opening = expanded && toggles.some(toggle => toggle.getAttribute('aria-expanded') !== 'true');
     const label = expanded ? 'Hide battle log' : 'Battle log';
@@ -388,6 +409,7 @@ export default {
     if (evaded) action.querySelector('[data-stage-flag]').textContent = '';
     damage.dataset.damage = event ? number(event.damage) : 0;
     damage.setAttribute('aria-label', event ? event.summary : '');
+    this.reader?.record(action, event);
     this.renderEffectIcons(side);
     this.refreshTooltips();
   },
@@ -453,20 +475,36 @@ export default {
   async drain() {
     if (this.busy) return;
     this.busy = true;
+    this.replayButton.disabled = true;
+    this.reader?.clear();
+    this.renderLogToggle();
     const epoch = this.epoch;
     this.el.dataset.presenting = 'true';
     if (this.scene.finished) {
       // Put both paintings back for replay, including the still frames
       // used when the player has requested reduced motion.
-      this.formation?.show(this.scene.units);
-      this.formation?.lineups?.(this.scene, true);
+      this.formation?.show(this.scene.units, {scene: this.scene, replaying: true});
     }
     this.el.querySelector('[data-stage-result]').hidden = true;
     this.el.querySelector('[data-stage-status]').textContent = 'Resolving…';
     this.el.querySelector('#battle-ready').hidden = true;
     this.renderActions(this.scene.events.filter(event => event.number < this.queue[0].number));
     try {
-      while (this.queue.length && epoch === this.epoch) await this.play(this.queue.shift(), epoch);
+      while (this.queue.length && epoch === this.epoch) {
+        const event = this.queue.shift();
+        await this.play(event, epoch);
+        if (epoch !== this.epoch || !this.queue.length || !this.reader) continue;
+        this.formation?.freeze?.(event);
+        if (this.reader.stepping || this.reader.reading) {
+          await new Promise(resolve => {
+            this.endStep = resolve;
+            if (!this.reader.hold('replay-' + event.number, resolve)) resolve();
+          });
+          this.endStep = null;
+        } else if (this.speed === 'normal' && !document.hidden && !this.motion.matches) {
+          await this.wait(340);
+        }
+      }
     } finally {
       if (epoch === this.epoch) {
         this.busy = false;
@@ -494,11 +532,13 @@ export default {
     if (timeline) {
       await this.wait(timeline.contact, tempo);
       if (epoch !== this.epoch) return;
+      if (this.reader) this.renderAction(event.actor, event);
       Object.entries(event.after).forEach(([side, unit]) => this.setVitals(side, unit));
       this.refreshTooltips();
       await this.wait(timeline.recovery, tempo);
       return;
     }
+    if (this.reader) this.renderAction(event.actor, event);
     const actor = this.el.querySelector(`[data-side="${event.actor}"] .stage-art`);
     const target = this.el.querySelector(`[data-side="${event.target}"]`);
     const sign = event.actor === 'left' ? 1 : -1;

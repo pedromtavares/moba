@@ -1,0 +1,74 @@
+.game-page #combat-log-panel:has(#battle-book:not([hidden])) {
+  --book-width: min(100%, max(800px, 115dvh), 1220px);
+  --book-paper: #fff3d9;
+  --book-red: #ae2814;
+  --book-ink: #241719;
+  .training-combat-log-heading {
+    width: var(--book-width); margin: 0 auto; padding: 8px 22px 0;
+    background: var(--book-paper); color: var(--book-red); line-height: 1;
+    font: 900 12px/1 'Nunito', sans-serif; text-transform: uppercase; letter-spacing: .19em;
+    strong::before { content: '// '; font: 400 20px/1 var(--fl-display); vertical-align: middle; }
+    #training-combat-log-close {
+      color: var(--book-ink); width: 40px; height: 36px; line-height: 1; padding: 0;
+      &:hover { color: var(--book-red); }
+    }
+  }
+  #battle-book {
+    box-sizing: border-box; width: var(--book-width); margin: 0 auto 26px; padding: 10px 22px 15px;
+    color: var(--book-ink); background: var(--book-paper); box-shadow: 0 16px 26px #05091366;
+    font: 900 15px/1.15 'Nunito',sans-serif;
+    .book-masthead,.book-pager,.book-controls { display: flex; gap: 12px; align-items: center; }
+    .book-masthead { justify-content: space-between; margin: 0 0 14px; }
+    h2 {
+      margin: 0; font: 400 clamp(28px,3.3vw,55px)/1 var(--fl-display);
+      text-transform: uppercase; transform: skew(-6deg); letter-spacing: .012em; color: inherit;
+    }
+    button, a {
+      font: inherit; padding: 0; border: 0; background: none; color: inherit;
+      &:focus-visible { outline: 3px solid #b42614; outline-offset: 2px; }
+      &:disabled { opacity: .36; }
+    }
+    .book-pager {
+      white-space: nowrap; font-variant-numeric: tabular-nums;
+      button { font-size: 24px; width: 36px; height: 38px; }
+      button:hover:enabled { color: var(--book-red); }
+    }
+    .book-strips { position: relative; }
+    canvas { display: block; width: 100%; height: auto; }
+    [data-panels] {
+      position: absolute; inset: 0;
+      button {
+        position: absolute; left: 0; width: 100%;
+        &:focus-visible { outline: 3px solid #ffdc7e; outline-offset: -7px; }
+      }
+      button:enabled:is(:hover,:focus-visible)::after {
+        content: ''; position: absolute; top: 50%; left: 50%;
+        transform: translate(-50%, -50%); width: 48px; height: 48px;
+        background: var(--book-paper); clip-path: polygon(15% 1%,95% 50%,15% 99%);
+      }
+      button:enabled:is(:hover,:focus-visible) { background: #1c10183d; }
+    }
+    .book-controls { margin-top: 13px; }
+    .book-controls a {
+      margin-right: auto; font-size: 14px; text-decoration: none;
+      &:hover { color: var(--book-red); }
+    }
+    .book-controls button {
+      padding: 9px 24px; font: 400 24px/1.2 var(--fl-display); text-transform: uppercase;
+      color: var(--book-paper); background: var(--book-ink);
+      clip-path: polygon(4% 2%,100% 0,96% 100%,0 96%);
+      &[data-play] { min-width: 160px; background: var(--book-red); }
+      &:hover, &:focus-visible { background: #de4211; }
+    }
+    @media (max-width: 720px) {
+      padding-inline: 9px;
+      .book-pager { gap: 2px; font-size: 12px; }
+      .book-controls, .book-masthead { gap: 5px; }
+      .book-controls button { font-size: 19px; padding: 10px; }
+      .book-controls button[data-play] { min-width: 106px; }
+      .book-controls a { font-size: 12px; }
+    }
+  }
+  .training-combat-log-heading + #battle-book { padding-top: 0; }
+  #battle-book-details { scroll-margin-top: 20px; }
+}

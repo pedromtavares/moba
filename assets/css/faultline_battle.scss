@@ -1,6 +1,6 @@
 // Let the paint run behind both fighters' readouts. The outside end is
 // always stats, the inside end points at the break between the paintings.
-.game-page #battle-page .combat-stage:has(#training-field.is-rendered) {
+.game-page #battle-page .combat-stage:has(#training-field:not(.is-unavailable)) {
   .stage-vitals {
     container: fighter / inline-size;
     --outer: 34%;
@@ -169,14 +169,6 @@
 .game-page #battle-page:has(#training-field):has(.battle-active-turn) {
   --command-size: clamp(66px,min(6.4vw,10.5svh),116px);
   --command-gap: clamp(8px,.8vw,16px);
-  // Give the next move a colour before it is committed. The drawn
-  // animation takes over completely as soon as playback starts.
-  .combat-stage:not([data-presenting=true]) #training-field.is-rendered::before {
-    content: ''; pointer-events: none; position: absolute; inset: 0; z-index: 1;
-    background: radial-gradient(ellipse 25% 63% at 35% 66%,var(--cast-light,transparent),transparent 85%);
-    opacity: .23; mix-blend-mode: screen;
-  }
-  .combat-stage[data-next=right] #training-field.is-rendered::before { transform: scaleX(-1); }
   #battle-bar {
     padding: 12px clamp(14px,1.8vw,40px) 16px;
     border: 0; border-top: 1px solid #ffc67375; border-radius: 0;
@@ -248,6 +240,10 @@
     #attack-button {
       position: relative; width: 100%; min-height: max(80px,var(--command-size)); padding: 11px 7%;
       white-space: normal; color: #29170e !important; background: var(--fl-gold) !important;
+      background: linear-gradient(112deg,
+        color-mix(in srgb, var(--cast-key, #ffb55b) 74%, #fff4cf) 0%,
+        color-mix(in srgb, var(--cast-rim, #ffdf94) 36%, #fff4cf) 55%,
+        color-mix(in srgb, var(--cast-key, #ffb55b) 65%, #ffebbb)) !important;
       border: 0; border-radius: 0; text-shadow: none; font-size: 15px; line-height: 1.1;
       clip-path: polygon(4% 0,100% 0,96% 100%,0 100%);
       box-shadow: inset 0 2px #fff3cebe,inset 0 -4px #a24b2080;
@@ -316,9 +312,6 @@
   }
 }
 @media(prefers-reduced-motion: no-preference) {
-  .game-page #battle-page:has(#training-field):has(.battle-active-turn) #training-field.is-rendered::before {
-    animation: cast-glow 4.3s ease-in-out infinite alternate;
-  }
   .game-page #battle-page:has(#training-field) #battle-bar .battle-active-turn {
     .img-container { transition: transform .17s ease; }
     .img-container:has(.current-skill,.current-item) { transform: translateY(-2px); }
@@ -328,7 +321,6 @@
   }
 }
 
-@keyframes cast-glow { from { opacity: .095; } to { opacity: .25; } }
 
 // Results stay in the LiveView-owned bar. Let it share a grid cell with
 // the painted stage so the same controls work for clicks, Space and replay.
@@ -606,6 +598,39 @@
     gap: clamp(8px,1.25svh,18px); padding: clamp(17px,2.4svh,38px) 16px 15px;
     min-height: clamp(420px,100svh - 396px,820px); margin: 0;
     color: #ffedc8; background: #080f1c; text-align: center;
+    #training-triumph {
+      position: absolute; inset: 0 auto 0 0; width: 50%;
+      clip-path: polygon(0 0,100% 0,84% 100%,0 100%);
+      pointer-events: none;
+    }
+    @media(min-width: 900px) {
+      &:has(#training-triumph:not(.is-unavailable)) {
+        padding-inline: 48% 1%;
+        .summit-sky {
+          left: 41%; height: 76%;
+          img { object-fit: cover; object-position: 50% 75%; }
+        }
+        .summit-crest { width: min(calc(3.4 * var(--emblem)),47vw); }
+        .league-outcome-heading h3 { font-size: clamp(46px,min(6.45vw,10svh),109px); }
+        &[data-league="6"] .league-outcome-heading h3 { font-size: min(5vw,8svh); }
+        .league-challenge-steps {
+          li { min-width: 0; padding-inline: min(1.3vw,21px); }
+          strong { font-size: clamp(12px,1vw,14px); }
+        }
+      }
+    }
+    @media(max-width: 899px) {
+      &:has(#training-triumph:not(.is-unavailable)) {
+        --ribbon: clamp(78px,25vw,148px);
+        padding-top: calc(var(--ribbon) + 20px);
+        #training-triumph {
+          width: 100%; height: var(--ribbon);
+          clip-path: polygon(0 0,100% 0,100% 89%,0 100%);
+          background: #ffe3a9;
+        }
+        .summit-sky { top: calc(var(--ribbon) * .88); height: 54%; }
+      }
+    }
     .summit-sky {
       position: absolute; inset: 0 0 auto; height: 68%; z-index: -1; overflow: hidden;
       img { position: absolute; inset: auto 0 0; width: 100%; height: 202%; }
@@ -706,7 +731,10 @@
     &[data-league="6"] .league-outcome-heading h3 { font-size: 9vw; }
     .league-outcome-eyebrow { font-size: 10px; gap: 6px; }
     .league-outcome-description, .league-stage-cleared { font-size: 13px; }
-    :is(.league-return,.league-continue) { min-width: min(92%,312px); padding-inline: 16px; }
+    :is(.league-return,.league-continue) {
+      min-width: min(92%,312px); padding-inline: 16px;
+      @media(pointer: coarse), (max-width: 370px) { kbd { display: none; } }
+    }
     .league-challenge-steps {
       &.team-opponent-steps { flex-wrap: nowrap; }
       li, &.team-opponent-steps li { flex: 1 1 0; flex-direction: column; gap: 5px; padding: 0 3px; text-align: center; }

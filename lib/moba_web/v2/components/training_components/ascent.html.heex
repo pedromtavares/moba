@@ -3,11 +3,14 @@
   style="--ascent-scene: url(/images/tutorial/arena-of-ascension.jpg)"
   class={["training-ascent", @challenge_ready && "is-ready", @challenge_stage && "is-challenge-stage"]}
   data-league={@next}
+  data-vista={@vista}
+  data-climb={@climb && "true"}
+  data-points-left={@climb && @points_left}
   data-goal={@goal}
   aria-labelledby={GH.dom_id(@id_prefix, "training-ascent-title")}
 >
   <div :if={!@history} class="ascent-vista" aria-hidden="true">
-    <img src="/images/faultline/ascent.webp" alt="" />
+    <img src={"/images/faultline/#{@vista}.webp"} alt="" />
     <i :for={n <- 1..5} style={"--leaf: #{n}"}></i>
   </div>
   <div class="ascent-heading">
@@ -30,7 +33,12 @@
     </.link>
     <div id={if @challenge_ready, do: GH.dom_id(@id_prefix, "league-challenge-intro")} class="ascent-objective">
       <div>
-        <p id={GH.dom_id(@id_prefix, "training-ascent-status")} class="ascent-status" role="status">
+        <p :if={@guide} class="climb-step">Before the {short_league(@next)} challenge</p>
+        <p :if={@guide} id={GH.dom_id(@id_prefix, "training-ascent-status")} class="climb-heading" role="status">
+          Spend {@points_left} skill point{if @points_left != 1, do: "s"}
+        </p>
+        <p :if={@guide} class="ascent-rules">Choose a glowing skill to level it up.</p>
+        <p :if={!@guide} id={GH.dom_id(@id_prefix, "training-ascent-status")} class="ascent-status" role="status">
           <.ascent_status
             hero={@current_hero}
             next={@next}
@@ -41,7 +49,7 @@
             turns_ready={@turns_ready}
           />
         </p>
-        <p :if={@challenge_ready} class="ascent-rules">
+        <p :if={@challenge_ready && !@guide} class="ascent-rules">
           <%= if @team_mode do %>
             Win a <strong>3v3 team fight</strong> to rank up.
           <% else %>
@@ -57,6 +65,40 @@
           Battle, meditate or mine to advance.
         </p>
       </div>
+      <div
+        :if={@climb}
+        class="climb-lineup"
+        role="group"
+        aria-label={if @guide, do: "Skill points by hero", else: "Battle order"}
+      >
+        <%= for {member, index} <- Enum.with_index(@party, 1) do %>
+          <% points = member.hero.skill_levels_available %>
+          <button
+            id={GH.dom_id(@id_prefix, "prepare-hero-#{member.id}")}
+            class="climb-hero"
+            type="button"
+            data-ready={to_string(points == 0)}
+            data-chosen={to_string(@hero_id == member.id)}
+            aria-controls={"team-hero-panel-#{member.id}"}
+            aria-label={
+              if points > 0,
+                do:
+                  "Choose skills for #{member.hero.avatar.name}, #{points} #{if points == 1, do: "point", else: "points"} left",
+                else: "View #{member.hero.avatar.name}, ready"
+            }
+            phx-click={
+              Phoenix.LiveView.JS.dispatch("click", to: "#team-select-#{member.id}")
+              |> Phoenix.LiveView.JS.dispatch("team:prepare-hero", to: "#team-hero-panel-#{member.id}")
+            }
+          >
+            <img src={GH.training_portrait_url(member.hero.avatar)} alt="" />
+            <b :if={!@guide} aria-hidden="true">0{index}</b>
+            <strong>{member.hero.avatar.name}</strong>
+            <span :if={@guide && points > 0}>+{points} {if points == 1, do: "point", else: "points"}</span>
+            <span :if={@guide && points == 0} class="climb-ready">✓ Ready</span>
+          </button>
+        <% end %>
+      </div>
       <div :if={@challenge_ready && @show_controls && !@history} class="ascent-challenge-action">
         <button
           id={GH.dom_id(@id_prefix, "start-league-challenge")}
@@ -69,17 +111,28 @@
           phx-hook="Loading"
         >
           <span class="loading-text">
-            <.icon name="game-trophy" /> Challenge {short_league(@next)} <span aria-hidden="true">→</span>
+            <.icon name="game-trophy" /> Challenge {short_league(@next)} <span :if={!@climb} aria-hidden="true">→</span>
+            <kbd :if={@climb} aria-hidden="true">SPACE</kbd>
           </span>
         </button>
         <.league_skill_warning
           :if={@skill_guidance}
           id={GH.dom_id(@id_prefix, "league-skill-warning")}
           action={@skill_guidance}
+          hero={@guide}
         />
       </div>
     </div>
   </div>
+  <svg :if={@climb} class="ridge-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    <g
+      :for={{[from, to], tier} <- Enum.with_index(Enum.chunk_every(@climb, 2, 1, :discard), 1)}
+      class={[tier <= @current_hero.league_tier && "is-travelled", tier == @next && "is-lit"]}
+    >
+      <path d={trail(from, to)} vector-effect="non-scaling-stroke" />
+      <path d={trail(from, to)} vector-effect="non-scaling-stroke" pathLength="100" />
+    </g>
+  </svg>
   <ol class="ascent-track" aria-label="League progression">
     <li
       :for={tier <- 0..@goal}
@@ -90,6 +143,7 @@
         tier == @current_hero.league_tier && "is-current",
         tier == @next && tier > @current_hero.league_tier && "is-next"
       ]}
+      style={@climb && rank_position(Enum.at(@climb, tier))}
       aria-current={if tier == @current_hero.league_tier, do: "step"}
     >
       <div class="ascent-emblem"><.league_badge tier={tier} variant="legacy" /></div>

@@ -11,7 +11,7 @@ test('incoming turns join the current sequence once, including duplicate server 
   const firstFinished = new Promise(resolve => { finishFirst = resolve; });
   const nodes = {'[data-stage-result]': {}, '[data-stage-status]': {}, '#battle-ready': {}};
   const hook = Object.assign({}, CombatStage, {
-    epoch: 1, busy: false, seen: 1, queue: [{number: 1}],
+    epoch: 1, busy: false, seen: 1, queue: [{number: 1}], replayButton: {},
     scene: {id: 12, events: [{number: 1}]},
     el: {dataset: {}, querySelector: selector => nodes[selector]},
     settled: 0,
@@ -44,17 +44,39 @@ test('a replay restores both fighters until the last turn settles and only a win
     scene: {finished: true, winner: 'left', units: [], events: [{number: 1}]},
     formation: {show(_units, {victory = false} = {}) { views.push(victory); }},
     renderTurnClock() {}, renderLogToggle() {}, setUnits() {}, renderActions() {},
-    async play() { assert.equal(node.dataset.presenting, 'true'); assert.equal(views.at(-1), false); }
+    async play() {
+      assert.equal(node.dataset.presenting, 'true');
+      assert.equal(this.replayButton.disabled, true);
+      assert.equal(views.at(-1), false);
+    }
   };
   hook.settle();
   await hook.drain();
+  assert.equal(hook.replayButton.disabled, false);
+  hook.speed = 'instant';
+  hook.settle();
+  assert.equal(hook.replayButton.disabled, true);
   assert.equal(node.dataset.presenting, 'false');
-  assert.deepEqual(views, [true, false, true]);
+  assert.deepEqual(views, [true, false, true, true]);
   for (const winner of ['right', null]) {
     hook.scene.winner = winner;
     hook.settle();
     assert.equal(views.at(-1), false);
   }
+});
+
+test('a LiveView patch keeps the reward hidden when speed changes on a held replay', () => {
+  const scene = {id: 7, finished: true, events: [{number: 1}, {number: 2}]};
+  const hook = {
+    ...CombatStage, scene, busy: true, speed: 'fast', seen: 2, queue: [scene.events[1]],
+    el: {dataset: {scene: JSON.stringify(scene), finished: 'true'}},
+    renderTurnClock() {}, renderLogToggle() {},
+    settle() { assert.fail('a held replay must not settle early'); }
+  };
+  hook.updated();
+  assert.equal(hook.el.dataset.presenting, 'true');
+  assert.equal(hook.el.dataset.playbackSpeed, 'fast');
+  assert.deepEqual(hook.queue, [scene.events[1]]);
 });
 
 test('Fast halves effect durations and autoplay delays, and Instant schedules neither', async t => {

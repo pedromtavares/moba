@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
   {MobaWeb.LayoutView.render("_head.html", conn: @conn, current_hero: nil, landing_page: true)}
-  <body class="landing-page" data-screen={@screen}>
+  <body class="landing-page" data-screen={@screen} data-sound-gains={Jason.encode!(Moba.SiteSettings.sound_gains())}>
     <main
       id="landing-page"
       class="gate"

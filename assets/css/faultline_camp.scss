@@ -1,5 +1,4 @@
-// The upper half of the panorama belongs to the road. The lower half
-// appears at the top of the climb, when the league is actually won.
+// Each league has its own landscape, shared by the camp and battle pages.
 .game-page :is(#team-training-page, .training.solo-camp) .training-ascent:has(.ascent-vista) {
   isolation: isolate;
   overflow: hidden;
@@ -12,8 +11,8 @@
   .ascent-vista {
     position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
     img {
-      position: absolute; top: 0; left: 0; width: 100%; height: 202%;
-      object-fit: cover; object-position: 67% 20%; opacity: .94;
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; object-position: 67% 48%; opacity: .94;
     }
     &::before, &::after { content: ""; position: absolute; inset: 0; }
     &::before {
@@ -436,4 +435,27 @@
   37% { transform: translate(8vw,40px) rotate(-108deg) scaleX(.52); }
   65% { transform: translate(1vw,81px) rotate(-178deg) scaleX(1); opacity: .45; }
   92%,100% { transform: translate(-7vw,133px) rotate(-240deg); opacity: 0; }
+}
+
+.game-page :is(#team-training-page,.training.solo-camp) .training-ascent {
+  &[data-vista=silver] .ascent-vista i {
+    width: 6px; border-radius: 100%; background: #e2fbff; box-shadow: 0 0 8px 2px #81c2f3;
+  }
+  &[data-vista=gold] .ascent-vista i { background: linear-gradient(140deg,#ffac34 46%,#e84314 54%); }
+  &[data-vista=platinum] .ascent-vista i {
+    height: 32px; width: 1px; background: linear-gradient(transparent,#cee3ff);
+    box-shadow: 41px -18px #cde8ff99, 84px 81px #cde8ff57, -28px 76px #cde8ff6e;
+    @media(prefers-reduced-motion: no-preference) { animation-name: ridge-rain; animation-duration: 1.47s; }
+  }
+  &:is([data-vista=diamond],[data-vista=caldera]) .ascent-vista i {
+    width: 4px; height: 5px; border-radius: 50%; color: #aee6ff;
+    background: currentColor; box-shadow: 0 0 11px 2px currentColor;
+    animation-direction: reverse;
+  }
+  &[data-vista=caldera] .ascent-vista i { color: #ff7035; height: 10px; }
+}
+@keyframes ridge-rain {
+  from { transform: translate(6vw,-48px) rotate(23deg); opacity: .08; }
+  30% { opacity: .6; }
+  to { transform: translate(-92px,380px) rotate(23deg); opacity: 0; }
 }

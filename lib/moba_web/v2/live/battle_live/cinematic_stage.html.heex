@@ -33,6 +33,16 @@
         <span>Sound on</span>
       </button>
       <button
+        :if={@battle.type in ["pve", "league"]}
+        id="training-step"
+        type="button"
+        class="stage-tool"
+        aria-pressed="false"
+        title="Wait for Next action before showing an automatic reply"
+      >
+        Step by step
+      </button>
+      <button
         type="button"
         data-stage-replay
         class="stage-tool"
@@ -183,6 +193,7 @@
           </span>
         </div>
         <div class="stage-health-heading">
+          <em :if={@battle.type in ["pve", "league"]} data-health-change hidden></em>
           <span>Health</span><strong><span data-unit-hp>{unit.hp}</span><small> / <span data-unit-max-hp>{unit.maxHp}</span></small></strong>
         </div>
         <div
@@ -313,9 +324,32 @@
       <span class="stage-result-eyebrow" data-stage-clock-owner>{@combat_scene.status}</span>
       <strong><span data-stage-clock-seconds>{max(@turn_timer, 0)}</span><small>s</small></strong>
     </div>
+    <div :if={@battle.type in ["pve", "league"]} id="training-step-prompt" hidden>
+      <button type="button" id="training-step-next" aria-keyshortcuts="Space">
+        <span data-step-label>Next action</span> <span aria-hidden="true">→</span>
+      </button>
+    </div>
     <div class="stage-result" data-stage-result hidden={!@combat_scene.finished}>
       <span class="stage-result-eyebrow">Battle complete</span><strong data-stage-result-title>{@combat_scene.status}</strong>
     </div>
+  </div>
+  <div :if={@battle.type in ["pve", "league"]} class="turn-reader">
+    <dialog id="training-turn-reader" aria-labelledby="turn-reader-title">
+      <header>
+        <strong data-read-turn></strong>
+        <button type="button" id="turn-reader-close" aria-label="Close turn details">×</button>
+      </header>
+      <section aria-live="polite">
+        <h2 id="turn-reader-title"></h2>
+        <div data-read-changes></div>
+        <div data-read-effects></div>
+      </section>
+      <footer>
+        <button id="turn-reader-previous" type="button">← Previous</button>
+        <span data-read-position></span>
+        <button id="turn-reader-next" type="button">Next →</button>
+      </footer>
+    </dialog>
   </div>
   <footer class="stage-footer">
     <section
@@ -362,6 +396,17 @@
               end}
             <% end %>
           </p>
+          <button
+            :if={@battle.type in ["pve", "league"]}
+            id={"action-details-#{unit.side}"}
+            type="button"
+            data-read-action={unit.side}
+            hidden={!latest}
+            aria-haspopup="dialog"
+            aria-controls="training-turn-reader"
+          >
+            Details <span aria-hidden="true">↗</span>
+          </button>
           <span data-stage-flag class="stage-impact-label">
             {latest && if(latest.flag == "Evaded" && latest.damage == 0, do: "", else: latest.flag)}
           </span>

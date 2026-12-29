@@ -179,6 +179,7 @@ defmodule MobaWeb.V2.Components.CombatScene do
 
     if battle.type in ["pve", "league"] do
       Map.merge(event, %{
+        details: Enum.map(descriptions, fn {_, text} -> String.replace(text, ~r/\[\/?\w+\]/, "") end),
         cues: training_cues(turn, actor, target, skill.code, resources),
         signals: training_signals(turn, previous, actor, target)
       })
@@ -340,6 +341,12 @@ defmodule MobaWeb.V2.Components.CombatScene do
       maxMp: max(battler.total_mp, 0),
       cooldowns: display_cooldowns(battler),
       delayed: battler.delayed_skill_code || (battler.delayed_skill && battler.delayed_skill.code),
+      barrier:
+        cond do
+          battler.invulnerable -> "all"
+          battler.physically_invulnerable -> "physical"
+          true -> nil
+        end,
       statuses: %{
         stunned: battler.stunned || false,
         silenced: battler.silenced || false,

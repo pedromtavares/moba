@@ -1,15 +1,21 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile, readdir} from 'node:fs/promises';
-import {faces, plate} from './faultline/art.js';
+import {faces, plate, paint, GUARD} from './faultline/art.js';
 import {duel} from './faultline/duel.js';
+import {foregroundDetail} from './faultline/depth.js';
+import {sources} from './faultline/presence.js';
+import {direction, scars} from './faultline/direction.js';
+import {condition} from './faultline/imprints.js';
 import {inkPoster} from './faultline/landing.js';
 import {updateTotals} from './landing.js';
-import {moves} from './faultline/effects.js';
+import {drawTrack, moves} from './faultline/effects.js';
 import {createInk} from './faultline/ink.js';
 import {contactPose} from './faultline/lighting.js';
 import {lights} from './faultline/palette.js';
 import {ComicStage} from './faultline/scene.js';
+import {composePage, printPage, caption} from './faultline/print.js';
+import {explainTurn, healthMark, TurnReader} from './faultline/reader.js';
 import {basicAttack, channels, previewMove, sequence, statusNames, traps} from './faultline/sequence.js';
 import {story} from './faultline/story.js';
 
@@ -164,6 +170,43 @@ function drawing(width, height) {
   return {ink: createInk(ctx, width, height), depth: () => depth};
 }
 
+test('impact drawings are repeatable, mirrored, and stop at a guard or the end of the track', () => {
+  const render = (code, {phase = 'cast', side = 'left', flag, intercepted, p = .2} = {}) => {
+    const {ink, depth} = drawing(900, 420);
+    const marks = [];
+    for (const op of ['moveTo', 'lineTo', 'arc', 'rect', 'scale', 'translate']) {
+      ink.ctx[op] = (...args) => marks.push([op, ...args]);
+    }
+    const event = turn(code, {flag, actor: side, target: side === 'left' ? 'right' : 'left'});
+    if (intercepted) event.cues = [{code: intercepted, side: event.target, phase: 'trigger'}];
+    if (flag || intercepted || phase === 'plant') event.after = event.before;
+    drawTrack(ink, {side, phase, code, time: 300, length: 400}, 300 + 400 * p, sequence(event, units));
+    assert.equal(depth(), 0);
+    return marks;
+  };
+
+  const hit = render('walrus_punch');
+  assert.ok(hit.length > 0);
+  assert.deepEqual(hit, render('walrus_punch'));
+  assert.notDeepEqual(hit, render('walrus_punch', {p: .5}));
+  assert.deepEqual(render('walrus_punch', {side: 'right'}).slice(0, 2), [['translate', 900, 0], ['scale', -1, 1]]);
+  const guard = render('walrus_punch', {flag: 'Guarded'});
+  assert.deepEqual(guard, render('walrus_punch', {intercepted: 'boss_spell_block'}));
+  assert.ok(guard.some(([op, x, y, width, height]) =>
+    op === 'rect' && x === 0 && y === 0 && width > 450 && width < 630 && height === 420));
+  const dodge = render('walrus_punch', {flag: 'Miss'});
+  assert.notDeepEqual(hit, dodge);
+  assert.deepEqual(dodge, render('walrus_punch', {flag: 'Evaded'}));
+  assert.deepEqual(dodge, render('walrus_punch', {intercepted: 'phase_shift'}));
+  assert.deepEqual(render('walrus_punch', {p: 1.01}), []);
+  for (const code of traps) {
+    const plant = render(code, {phase: 'plant'});
+    const release = render(code, {phase: 'release'});
+    assert.ok(plant.length && release.length);
+    assert.notDeepEqual(plant, release);
+  }
+});
+
 test('Ink leads from the cover through a single hero to three portraits in pick order', () => {
   const heroes = [{code:'juggernaut'}, {code:'lina'}, {code:'tusk'}];
   for (const [width, height] of [[1280,720], [390,844]]) {
@@ -176,7 +219,7 @@ test('Ink leads from the cover through a single hero to three portraits in pick 
     for (const units of [heroes.slice(0,1), heroes]) {
       drawn.length = 0;
       story(ink, images, {mode:'ink', units, selected:0, box}, 2.5, 1, 0);
-      assert.deepEqual(drawn, units.map(unit => images.get(unit.code)));
+      assert.deepEqual([...new Set(drawn)], units.map(unit => images.get(unit.code)));
       assert.equal(depth(), 0);
     }
   }
@@ -205,7 +248,7 @@ test('scouting expands the selected portrait in place and follows the roster bou
   const portraits = party.map(hero => images.get(hero.code));
   for (const selected of [0, 1, 2]) {
     const {ink} = drawing(1000, 650);
-    const panels = [];
+    const panels = [], details = [];
     const poly = ink.poly;
     let clip;
     ink.poly = (points, ...args) => {
@@ -214,6 +257,7 @@ test('scouting expands the selected portrait in place and follows the roster bou
     };
     ink.ctx.drawImage = image => {
       if (!portraits.includes(image)) return;
+      if (clip.length > 8) return details.push(portraits.indexOf(image));
       // Average the two widths of the slanted panel at its top and bottom.
       const width = (clip[2] - clip[0] + clip[4] - clip[6]) / 2;
       panels.push([portraits.indexOf(image), Math.round(width)]);
@@ -222,6 +266,7 @@ test('scouting expands the selected portrait in place and follows the roster bou
     const box = {x: 10, y: 50, width: 900, height: 530, cuts};
     story(ink, images, {mode: 'camp', units: party, selected, box}, 1, 1, 0, false);
     assert.deepEqual(panels, party.map((_, i) => [i, i === selected ? 500 : 200]));
+    assert.deepEqual(details, [selected]);
   }
 });
 
@@ -302,14 +347,14 @@ test('sound is panned and retimed, and mute or cancellation also discards a late
   };
   const button = {...target, querySelector: () => ({})};
   const store = new Map();
-  const nodes = [], pans = [], sources = [];
+  const nodes = [], pans = [], sources = [], gains = [];
   let release;
   const delayed = new Promise(resolve => { release = resolve; });
   const node = () => ({connect(output) { return output; }});
   class Context {
     state = 'running';
     currentTime = 2;
-    createGain() { return {...node(), gain: {}}; }
+    createGain() { const gain = {}; gains.push(gain); return {...node(), gain}; }
     createStereoPanner() { const pan = {}; pans.push(pan); return {...node(), pan}; }
     createDynamicsCompressor() { return {...node(), threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}}; }
     decodeAudioData(data) { return data; }
@@ -321,7 +366,7 @@ test('sound is panned and retimed, and mute or cancellation also discards a late
   }
   globalThis.AudioContext = Context;
   globalThis.window = {AudioContext: Context};
-  globalThis.document = {...target, hidden: false};
+  globalThis.document = {...target, hidden: false, body: {dataset: {soundGains: JSON.stringify({stunned: -6})}}};
   globalThis.localStorage = {setItem: (k, v) => store.set(k, v), getItem: k => store.get(k)};
   globalThis.fetch = async url => {
     sources.push(url);
@@ -332,10 +377,15 @@ test('sound is panned and retimed, and mute or cancellation also discards a late
   const scores = [{name: 'stunned', side: 'right', volume: .6, rate: .9, time: 400},
     {name: 'disarmed', side: 'left', volume: .4, rate: 1, time: 500}];
   const flushed = () => new Promise(resolve => setImmediate(resolve));
+  await flushed();
+  assert.equal(sources.length, 0, 'Opening training does not fetch any background sound');
+  assert.equal(nodes.length, 0);
   stage.play(scores, 2);
   await flushed();
   assert.equal(nodes[0].at, 2.8);
   assert.equal(nodes[0].playbackRate.value, .9);
+  assert.equal(gains[0].value, .68, 'the master stays at the original level');
+  assert.equal(gains[1].value, .6 * 10 ** (-6 / 20), 'the trim applies to the original cue level');
   assert.ok(pans[0].value > 0);
   listeners.get('click')();
   assert.equal(store.get('training.sound'), 'off');
@@ -349,15 +399,249 @@ test('sound is panned and retimed, and mute or cancellation also discards a late
   stage.play(scores, 1);
   await flushed();
   assert.equal(nodes[2].at, 2.5);
+  assert.equal(gains[3].value, .4, 'unmodified channels keep their intended dynamics');
   assert.ok(pans[2].value < 0);
   assert.equal(sources.length, 2);
   stage.play(scores, 1, 420);
   await flushed();
   assert.equal(nodes[3].at, 2);
   assert.equal(nodes[4].at, 2.08);
+  stage.turn(sequence(turn('basic_attack', {after: {left: {hp: 94}, right: {hp: 0}}}), units), 1);
+  await flushed();
+  assert.ok(sources.at(-1).endsWith('stamp.mp3'));
+  assert.equal(nodes.at(-1).playbackRate.value, .69);
   document.hidden = true;
   listeners.get('visibilitychange')();
   assert.ok(nodes.every(n => n.stopped));
   stage.destroy();
+  assert.ok(nodes.every(n => !n.loop));
   assert.equal(listeners.size, 0);
+});
+
+test('the recap and paper panels use the actual HP change, including recoil, healing and overkill', () => {
+  const pair = [{...units[0], avatar: 'Lina', you: true}, {...units[1], avatar: 'Tusk'}];
+  const hit = turn('laguna_blade', {number: 1, damage: 150, flag: 'Finishing blow',
+    before: {left:{hp: 80}, right:{hp: 60}}, after: {left:{hp: 90, maxHp: 100}, right:{hp: 0, maxHp: 120}}});
+  assert.deepEqual(explainTurn(hit, pair).map(x => x.text), ['Tusk −60 HP', 'You +10 HP', 'Finishing blow']);
+  assert.deepEqual(healthMark({left:hit}, 'right'), {turn:1, amount:-60, start:0, width:.5});
+  assert.deepEqual(healthMark({left:hit}, 'left'), {turn:1, amount:10, start:.8, width:.1});
+  assert.equal(caption(sequence(hit, pair), pair), 'Tusk  -60 HP');
+  const boss = [pair[0], {...pair[1], code: 'boss', avatar: 'Boss'}];
+  assert.equal(explainTurn(hit, boss)[0].text, 'Roshan −60 HP');
+  assert.equal(caption(sequence(hit, boss), boss), 'Roshan  -60 HP');
+  const reply = turn('basic_attack', {number: 2, actor: 'right', target: 'left',
+    before: hit.after, after: {...hit.after, left:{hp: 65, maxHp: 100}}});
+  assert.deepEqual(healthMark({left:hit, right:reply}, 'left'), {turn:2, amount:-25, start:.65, width:.25});
+  assert.equal(healthMark({right:reply}, 'right'), undefined);
+  assert.equal(healthMark({}, 'left'), undefined);
+  const decay = turn('decay', {before: {right: {hp: 100}}, after: {right: {hp: 60, maxHp: 80}}, number: 3});
+  assert.deepEqual(healthMark({left: decay}, 'right'), {turn: 3, amount: -40, start: .75, width: .25});
+  const buff = turn('bad_juju', {
+    before: {left: {hp: 90, mp: 30, combatStats: [{key:'power', value:12}]}, right: {hp:33}},
+    after: {left: {hp:90, mp:12, combatStats: [{key:'power', name:'Power', value:24}],
+      activeEffects: [{kind:'buff',code:'bad_juju',name:'Bad Juju'}]}, right: {hp:33}}
+  });
+  assert.deepEqual(explainTurn(buff, pair).map(x => x.text), ['You +12 Power', 'You −18 energy']);
+  const stunned = turn('basic_attack', {flag: 'Stunned', before: hit.after, after: hit.after});
+  assert.deepEqual(explainTurn(stunned, pair), [{tone:'status', text:'Stunned · Turn skipped'}]);
+});
+
+test('every illustrated page follows action order and gives the finishing turn more space', () => {
+  const pair = [{...units[0], avatar:'Lina'}, {...units[1], avatar:'Tusk'}];
+  const events = [
+    turn('basic_attack', {number: 1}),
+    turn('walrus_punch', {number: 2, actor:'right', target:'left', ultimate:true}),
+    turn('laguna_blade', {number: 3, after: {left:{hp:45}, right:{hp:0}}, ultimate:true})
+  ];
+  for (const narrow of [false, true]) {
+    const page = composePage(events, pair, narrow);
+    const {ink, depth} = drawing(page.W, page.H);
+    printPage(ink.ctx, page, images, pair);
+    assert.deepEqual(page.panels.map(p => p.move.event.number), [1, 2, 3]);
+    const [first, second, last] = page.panels;
+    assert.ok(second.top > first.height);
+    assert.ok(last.height > first.height);
+    assert.equal(last.height + last.top, page.H);
+    assert.equal(depth(), 0);
+  }
+});
+
+test('step mode holds a confirmed action exactly once, and reading either log pauses the automatic reply', () => {
+  const reader = Object.assign(Object.create(TurnReader.prototype), {
+    stage:{scene:{finished:false}, el:{dataset:{}}}, stepping:true, prompt:{}, dialog:{}, next:{querySelector: () => ({})}
+  });
+  let sent = 0;
+  const ack = () => ++sent;
+  assert.equal(reader.hold('pair:1', ack), true);
+  assert.equal(reader.prompt.hidden, false);
+  reader.dialog.open = true;
+  reader.syncReading();
+  reader.resume();
+  assert.equal(sent, 0);
+  reader.dialog.open = false;
+  reader.syncReading();
+  assert.equal(sent, 0);
+  reader.resume();
+  reader.resume();
+  assert.equal(sent, 1);
+  assert.equal(reader.hold('pair:1', ack), false);
+  reader.stepping = false;
+  reader.stage.el.dataset.logExpanded = 'true';
+  assert.equal(reader.hold('pair:2', ack), true);
+  assert.equal(reader.prompt.hidden, true);
+  reader.stage.el.dataset.logExpanded = 'false';
+  reader.syncReading();
+  reader.syncReading();
+  assert.equal(sent, 2);
+  reader.stepping = true;
+  reader.hold('pair:3', ack);
+  reader.clear();
+  reader.resume();
+  assert.equal(sent, 2);
+});
+
+test('league skies and tactile cues ship with the training scene', async () => {
+  for (const name of ['brush', 'page', 'gather', 'stamp']) {
+    assert.ok((await readFile(new URL(name + '.mp3', audio))).length > 3000, name);
+  }
+  const {ink, depth} = drawing(820, 540);
+  const places = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'caldera'];
+  for (const [tier, vista] of places.entries()) {
+    assert.equal((await readFile(new URL(vista + '.webp', art))).toString('ascii', 8, 12), 'WEBP');
+    const atlas = new Map(images).set(vista, {naturalWidth: 1536, naturalHeight: 336});
+    const drawn = new Set();
+    ink.ctx.drawImage = image => drawn.add(image);
+    duel(ink, atlas, units, 3, null, 0, true, {tier, vista, shift: 0});
+    assert.ok(drawn.has(atlas.get(vista)));
+    assert.equal(depth(), 0);
+  }
+});
+
+test('the tear accumulates only past hits and guards, and rebuilding or rewinding never leaks the finish', () => {
+  const history = Array.from({length: 9}, (_, i) => turn('basic_attack', {number: i + 1}));
+  const miss = turn('basic_attack', {number: 10, flag:'Evaded', after: turn().before});
+  const block = {...miss, number: 11, flag:'Guarded'};
+  const kill = turn('omnislash', {ultimate:true, number:12, after:{left:{hp:84}, right:{hp:0}}});
+  const all = [...history, miss, block, kill];
+  assert.deepEqual(scars(all, 1), []);
+  assert.deepEqual(scars(all, 11), scars(history));
+  assert.deepEqual(scars(all).map(mark => mark.number), [7,8,9,11,12]);
+  assert.equal(scars(all).at(-2).guarded, true);
+  assert.equal(scars(all).at(-1).deep, true);
+  assert.equal(direction(miss).impact, 'dodge');
+  assert.equal(direction(block).impact, 'guard');
+  assert.equal(direction(kill).fallen, 'right');
+  const saved = turn('basic_attack', {after:{left:{hp:1}, right:{hp:50}}});
+  assert.equal(direction(saved).surviving, 'left');
+  const swing = turn('feast', {
+    before:{left:{hp:10, maxHp:100}, right:{hp:45, maxHp:100}},
+    after:{left:{hp:36, maxHp:100}, right:{hp:19, maxHp:100}}
+  });
+  assert.equal(direction(swing).impact, 'reversal');
+});
+
+test('barriers, silences, wounds and recovery follow the recorded side and expire with its vitals', () => {
+  const effects = {
+    ...units[0], hp:19, maxHp:100, barrier:'physical',
+    statuses:{silenced:true, disarmed:true}, combatStats:[{key:'armor',modifier:-12}],
+    activeEffects:[{kind:'debuff',code:'doom'}]
+  };
+  for (const [W, H] of [[376,480],[1440,660]]) {
+    const {ink, depth} = drawing(W, H);
+    let strokes = 0;
+    ink.ctx.stroke = () => strokes++;
+    condition(ink, effects, {x:100,y:100,height:H}, true, 2);
+    assert.ok(strokes > 0);
+    strokes = 0;
+    condition(ink, {...units[0],hp:75,maxHp:100}, {x:100,y:100,height:H}, true, 2);
+    assert.equal(strokes, 0);
+    const before = {left:effects, right:{...units[1],hp:100,maxHp:100,barrier:'all'}};
+    const event = turn('life_drain', {before, after:{left:{hp:70},right:{hp:33}}, number:1, ultimate:true});
+    const move = sequence(event, units);
+    for (const t of [0, .24, .78]) {
+      duel(ink, images, units, 3.2, move, move.contact + t * move.recovery, false, {shift:0, marks:scars([event])});
+    }
+    assert.equal(depth(), 0);
+  }
+});
+
+test('a fresh duel introduces only the incoming fighter and rolls the survivor’s marks forward', () => {
+  const carried = [{side:'left', number:4, code:'feast', deep:false}];
+  const events = Array.from({length:6}, (_, i) => turn('basic_attack', {number: i + 1}));
+  assert.deepEqual(scars(events, 1, carried), carried);
+  assert.deepEqual(scars(events, 3, carried), [...carried, ...scars(events, 3)]);
+  assert.deepEqual(scars(events, Infinity, carried), scars(events));
+  for (const side of ['left', 'right']) {
+    const {ink, depth} = drawing(1280, 450);
+    const closeups = [];
+    ink.ctx.drawImage = (image, sx, sy) => {
+      if (sx >= image.naturalWidth / 2 && sy >= image.naturalHeight / 2) closeups.push(image);
+    };
+    duel(ink, images, units, 1, null, 0, false, {shift:0, entering: [side], age:.34, marks:carried});
+    assert.deepEqual(closeups, [images.get(units.find(u => u.side === side).code)]);
+    assert.equal(depth(), 0);
+  }
+});
+
+test('a promotion paints all three winning heroes in order in both layouts', () => {
+  const party = [...units, {code:'juggernaut'}];
+  for (const [w,h] of [[390,98],[630,485]]) {
+    const {ink, depth} = drawing(w,h);
+    const cast = [];
+    ink.ctx.drawImage = image => cast.push(image);
+    for (const progress of [0, .48, 1]) {
+      cast.length = 0;
+      story(ink, images, {mode:'triumph', units:party}, 1, progress, 0, false);
+      assert.deepEqual(cast, party.map(u => images.get(u.code)));
+      assert.equal(depth(), 0);
+    }
+  }
+});
+
+test('the boss reaches across the gutter without obscuring the player at rest or after defeat', () => {
+  const rivals = [units[0], {side:'right', code:'boss', hp:99}];
+  const move = sequence(turn('boss_slam', {actor:'right', target:'left',
+    after:{left:{hp:46}, right:{hp:99}}}), rivals);
+  for (const [w, h] of [[1440, 490], [820, 462], [320, 290]]) {
+    const {ink, depth} = drawing(w, h);
+    let trace, arm;
+    const original = ink.poly;
+    ink.poly = (points, ...args) => {
+      trace = points;
+      original(points, ...args);
+    };
+    ink.ctx.drawImage = img => {
+      if (img === images.get('boss')) arm = trace;
+    };
+    duel(ink, images, rivals, 1);
+    const reach = () => Math.min(...arm.filter((_, i) => i % 2 === 0)) / w;
+    assert.ok(reach() > .3 && reach() < .5, 'raised arm stays clear of the other face');
+    duel(ink, images, rivals, 1, move, move.contact);
+    assert.ok(reach() < .3, 'the claw crosses to the other fighter on impact');
+    arm = null;
+    duel(ink, images, rivals, 1, null, 0, true);
+    assert.equal(arm, null);
+    assert.equal(depth(), 0);
+  }
+});
+
+test('guard illustrations carry a separate foreground in both directions, still with motion disabled', () => {
+  const {ink, depth} = drawing(920, 456);
+  for (const {code} of [...catalog.avatars, {code:'elder_dragon'}]) {
+    assert.ok(sources[code], code);
+    if (code === 'boss') continue;
+    const frame = plate(images, code, GUARD);
+    for (const mirrored of [false, true]) {
+      const positions = [];
+      ink.ctx.translate = x => positions.push(x);
+      const eye = paint(ink.ctx, frame, [0, 0, 920, 456], [450, 190], 1, mirrored);
+      positions.length = 0;
+      foregroundDetail(ink, frame, code, eye, 0, 1);
+      assert.equal(positions.length, 0, code);
+      foregroundDetail(ink, frame, code, eye, 1, -1);
+      foregroundDetail(ink, frame, code, eye, 1, 1);
+      assert.ok(positions[0] < eye.originX && positions[1] > eye.originX, code);
+      assert.equal(depth(), 0);
+    }
+  }
 });

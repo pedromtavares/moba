@@ -1,8 +1,12 @@
 import {faces, GUARD} from './art.js';
-import {clamp, createInk} from './ink.js';
+import {clamp, createInk, env} from './ink.js';
 import {previewMove} from './sequence.js';
 import {duel} from './duel.js';
+import {BattleBook} from './book.js';
 import {story} from './story.js';
+
+const vistas = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'caldera'];
+const inserts = new Set(['clash', 'elder_dragon', 'ascent', ...vistas]);
 
 async function loadPainting(code) {
   const image = new Image();
@@ -13,7 +17,7 @@ async function loadPainting(code) {
     return [code, image];
   } catch (error) {
     // A missing special insert should not take the two fighters off screen.
-    if (['clash', 'elder_dragon', 'ascent'].includes(code)) return null;
+    if (inserts.has(code)) return null;
     throw error;
   }
 }
@@ -21,7 +25,7 @@ async function loadPainting(code) {
 function required(state, inspecting) {
   const {mode, units} = state;
   const codes = new Set(mode === 'shop' ? [] : units.map(hero => hero.code));
-  if (mode === 'battle') codes.add('ascent');
+  if (mode === 'battle') codes.add(vistas[state.tier] || 'caldera');
   if (inspecting) codes.add(units[0].code === 'tusk' ? 'lina' : 'tusk');
   if (['camp', 'shop', 'mining', 'meditation'].includes(mode)) codes.add('places');
   if (mode === 'battle' || inspecting) {
@@ -44,6 +48,7 @@ export class ComicStage {
     this.images = new Map();
     this.revision = 0;
     this.shift = 0;
+    this.pan = 0;
     this.pose = GUARD;
     this.visible = false;
     this.onFrame = now => {
@@ -60,14 +65,16 @@ export class ComicStage {
       else this.requestFrame();
     };
     this.pointer = e => {
-      if (this.reduced || this.action || ['battle', 'rival'].includes(this.state.mode)) return;
+      if (this.reduced || this.action || this.state?.mode === 'rival' || e.pointerType === 'touch') return;
       const rect = this.el.getBoundingClientRect();
       this.shift = e.type === 'pointerleave' ? 0 : clamp((e.clientX - rect.left) / rect.width * 2 - 1, -1, 1);
       this.requestFrame();
     };
     document.addEventListener('visibilitychange', this.visibility);
-    el.addEventListener('pointermove', this.pointer);
-    el.addEventListener('pointerleave', this.pointer);
+    const party = el.id === 'training-party' && el.closest('#team-training-page')?.querySelector('#team-hero-selector');
+    this.pointerSurface = party || el.closest('#combat-stage, .training-camp') || el;
+    this.pointerSurface.addEventListener('pointermove', this.pointer);
+    this.pointerSurface.addEventListener('pointerleave', this.pointer);
     if (el.dataset.mode === 'victory') {
       this.gallery = el.closest('.hero-detail-portrait')?.querySelector('.hero-poses');
       this.selectPose = e => {
@@ -104,11 +111,11 @@ export class ComicStage {
     this.needsMeasure = true;
     const {mode, selected, units} = state;
     const codes = required(state, this.inspecting);
-    const signature = [mode, selected, ...codes, this.inspecting].join('/');
+    const signature = [mode, selected, state.duelId, ...codes, this.inspecting].join('/');
     if (signature === this.signature) return this.requestFrame();
     this.signature = signature;
     const revision = ++this.revision;
-    const unsupported = codes.some(code => !Object.hasOwn(faces, code) && !['clash', 'places', 'ascent'].includes(code));
+    const unsupported = codes.some(code => !Object.hasOwn(faces, code) && code !== 'places' && !inserts.has(code));
     if (unsupported || (!units.length && mode !== 'shop')) {
       this.el.classList.remove('is-rendered');
       this.cancelFrame();
@@ -127,6 +134,7 @@ export class ComicStage {
       for (const [code, image] of loaded.filter(Boolean)) this.images.set(code, image);
       if (this.gallery) this.setPose(GUARD);
       this.ready = true;
+      if (this.log) this.logUpdate(this.log);
       this.needsMeasure = true;
       this.entered = performance.now();
       this.requestFrame();
@@ -171,6 +179,13 @@ export class ComicStage {
     return true;
   }
 
+  logUpdate(log) {
+    this.log = log;
+    if (!this.book && (!log.open || !this.ready || !log.root)) return;
+    this.book ??= new BattleBook(log.root, this.images, log.audio);
+    this.book.show(log.scene, log.open, this.reduced ? 0 : log.tempo);
+  }
+
   inspect(open) {
     this.inspecting = open;
     this.close = false;
@@ -188,6 +203,12 @@ export class ComicStage {
     const units = [{code: hero.code, side: 'left'}, {code: hero.code === 'tusk' ? 'lina' : 'tusk', side: 'right'}];
     const move = previewMove(units, code, skill, ultimate);
     this.play({move, units, tempo: this.inspecting ? 2.35 : 1.15, playSounds});
+  }
+
+  anticipate(intent) {
+    if (intent?.style === this.intent?.style && intent?.side === this.intent?.side) return;
+    this.intent = intent && {...intent, start: performance.now()};
+    this.requestFrame();
   }
 
   play(action) {
@@ -222,7 +243,9 @@ export class ComicStage {
       // A still panel lets players inspect a skill with motion disabled.
       elapsed = this.reduced ? move.contact + .22 * move.recovery : Math.max(0, (now - this.action.start) / tempo);
     }
-    const age = this.reduced ? 1 : clamp((now - this.entered) / 348);
+    const arrival = this.state.entering?.length && !this.reduced && !this.action;
+    const duration = arrival ? this.state.arrivalDuration : mode === 'triumph' ? 860 : 348;
+    const age = this.reduced ? 1 : clamp((now - this.entered) / duration);
     const time = this.reduced ? 0 : now / 1000;
     // Let resting illustrations breathe at a lower frame rate. Full frame
     // rate is reserved for a turn or a page transition.
@@ -232,10 +255,17 @@ export class ComicStage {
     }
     this.lastPaint = now;
     if (this.action && elapsed >= this.action.move.duration) this.action = null;
+    this.pan = this.reduced ? 0 : this.pan + (this.shift - this.pan) * .2;
     if (mode === 'battle' || (this.inspecting && this.action)) {
-      duel(this.ink, this.images, this.action?.units || units, time, this.action?.move, elapsed, this.state.victory);
+      const ready = !this.action && !this.state.victory && this.intent;
+      const pulse = ready && !this.reduced ? env(now - ready.start, 0, 135, 225, 760) : 0;
+      const intent = ready && {...ready, pulse, weight: .53 + pulse * .47};
+      duel(this.ink, this.images, this.action?.units || units, time, this.action?.move, elapsed,
+        this.state.victory, {shift: this.pan || 0, intent, tier: this.state.tier, marks: this.state.marks,
+          entering: arrival && age < 1 ? this.state.entering : null, age,
+          vista: vistas[this.state.tier] || 'caldera'});
     } else {
-      story(this.ink, this.images, this.state, time, age, this.shift, this.close,
+      story(this.ink, this.images, this.state, time, age, this.pan, this.close,
         this.action && {move: this.action.move, elapsed}, this.pose);
     }
     if (!this.el.classList.contains('is-rendered')) this.el.classList.add('is-rendered');
@@ -249,9 +279,10 @@ export class ComicStage {
     this.cancelFrame();
     this.resize.disconnect();
     document.removeEventListener('visibilitychange', this.visibility);
-    this.el.removeEventListener('pointermove', this.pointer);
-    this.el.removeEventListener('pointerleave', this.pointer);
+    this.pointerSurface.removeEventListener('pointermove', this.pointer);
+    this.pointerSurface.removeEventListener('pointerleave', this.pointer);
     this.gallery?.removeEventListener('click', this.selectPose);
+    this.book?.destroy();
     this.images.clear();
     this.canvas.remove();
   }

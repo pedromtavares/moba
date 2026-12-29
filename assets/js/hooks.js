@@ -1,5 +1,6 @@
 import $ from 'jquery';
 import swal from 'sweetalert';
+import {mountReader} from './faultline/reader';
 import CombatStage from './combat_stage';
 import {initTooltips, hideTooltips} from './tooltips';
 import InventoryOrder from './inventory_order';
@@ -7,11 +8,10 @@ import LineupOrder from './lineup_order';
 import ManualCodex from './manual_codex';
 import {InvokeStage} from './invoke_stage';
 import {mountFormation} from './formation';
-import {lights} from './faultline/palette.js';
 
 let Hooks = {};
 Hooks.InvokeStage = {...InvokeStage, mountFormation, refreshTooltips: initTooltips, hideTooltips};
-Hooks.CombatStage = {...CombatStage, mountFormation, refreshTooltips: initTooltips};
+Hooks.CombatStage = {...CombatStage, mountFormation, mountReader, refreshTooltips: initTooltips};
 Hooks.InventoryOrder = {...InventoryOrder, hideTooltips};
 Hooks.LineupOrder = {...LineupOrder, hideTooltips};
 Hooks.ManualCodex = {...ManualCodex, hideTooltips};
@@ -184,6 +184,11 @@ Hooks.Loading = {
   }
 }
 
+function focusAttackAfterPick(event) {
+  // Pointer picks leave Space for Attack. Keyboard picks keep focus on the choice.
+  if (event.detail > 0) document.getElementById('attack-button')?.focus({preventScroll: true});
+}
+
 Hooks.InstaSkill = {
   mounted(){
     let el = this.el;
@@ -191,8 +196,7 @@ Hooks.InstaSkill = {
     let name = $(el).attr("data-name");
     const paintSelection = () => {
       if (!el.dataset.cast) return;
-      const field = el.closest('#battle-page')?.querySelector('#training-field');
-      field?.style.setProperty('--cast-light', lights[el.dataset.cast]?.key || '#ffba59');
+      el.dispatchEvent(new CustomEvent('training:skill-selected', {bubbles: true}));
     };
     if (el.classList.contains('current-skill')) paintSelection();
     el.addEventListener("click", e => {
@@ -203,6 +207,7 @@ Hooks.InstaSkill = {
       $("#active-skill-name").text(name);
       $("#attack-button").attr("data-skill", id);
       paintSelection();
+      focusAttackAfterPick(e);
       e.stopPropagation();
     })
     el.addEventListener("keydown", event => {
@@ -235,6 +240,7 @@ Hooks.InstaItem = {
         $("#active-item-name").text("and "+name);
         $("#attack-button").attr("data-item", id);
       }
+      focusAttackAfterPick(e);
       e.stopPropagation();
     })
     el.addEventListener("keydown", event => {

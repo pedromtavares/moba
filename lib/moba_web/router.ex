@@ -124,6 +124,9 @@ defmodule MobaWeb.Router do
     get "/settings", Admin.SettingsController, :edit
     put "/settings", Admin.SettingsController, :update
 
+    get "/mixer", Admin.MixerController, :index
+    put "/mixer", Admin.MixerController, :update
+
     live_dashboard "/dashboard", metrics: MobaWeb.Telemetry, ecto_repos: [Moba.Repo]
 
     get "/", Admin.UserController, :index
