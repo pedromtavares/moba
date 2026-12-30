@@ -2,7 +2,7 @@ import {direction} from './direction.js';
 import {stateSound, voices} from './mix.js';
 
 // The saved turn is the only source of outcomes. Both the renderer and the
-// mixer consume this timeline, in milliseconds at Fast speed.
+// mixer consume this timeline, in milliseconds at Normal speed.
 export const traps = new Set(['dream_coil', 'psionic_trap', 'remote_mines']);
 export const channels = new Set(['assassinate', 'illuminate', 'echo_stomp']);
 export const panelName = unit => unit.code === 'boss' ? 'Roshan' : unit.avatar;
@@ -50,10 +50,9 @@ export function sequence(event, units) {
   const charging = flag === 'Charging';
   const basic = code === 'basic_attack';
   const ultimate = event.ultimate && !stunned;
-  const casting = !basic && !charging;
   const lead = cues.some(cue => cue.phase === 'release') ? 128 : 0;
-  const contact = lead + (stunned ? 105 : ultimate ? 515 : casting ? 365 : 222);
-  const recovery = stunned ? 245 : ultimate ? 510 : 400;
+  const contact = lead + (stunned ? 95 : charging ? 305 : ultimate ? 445 : basic ? 155 : 265);
+  const recovery = stunned ? 255 : charging ? 495 : ultimate ? 605 : basic ? 335 : 445;
   const hero = units.find(unit => unit.side === actor);
   const weapon = basicAttack(transformed(event.before[actor]) ? 'elder_dragon' : hero.code);
   const skill = basic ? weapon : code;
@@ -69,8 +68,11 @@ export function sequence(event, units) {
     tracks.push({side: actor, code: skill, phase, time: contact, length: recovery});
     if (charging) {
       sounds.push(stateSound('charging', actor));
-    } else if (!basic || (flag !== 'Miss' && flag !== 'Evaded')) {
-      sounds.push(...voices(skill, basic ? 'basic' : phase === 'heal' ? 'cast' : phase, weapon, actor, contact - (basic ? 42 : 27)));
+    } else if (event.preview || phase === 'plant') {
+      sounds.push(...voices(skill, basic ? 'basic' : phase, weapon, actor, contact - (basic ? 42 : 27)));
+    } else if (!shot.evaded && !shot.blocked) {
+      const impact = basic ? 'impact_basic' : ultimate ? 'impact_ultimate' : 'impact_skill';
+      sounds.push(...voices(impact, 'cast', weapon, actor, contact));
     }
   }
   let step = 0;

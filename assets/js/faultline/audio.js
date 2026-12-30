@@ -64,12 +64,7 @@ export class TrainingAudio {
   }
 
   turn(move, tempo, skipTo = 0) {
-    const {shot, contact, sounds, target} = move;
-    const punch = shot?.fallen || shot?.heavy || shot?.surviving;
-    if (punch) {
-      const accent = {...cues[shot.fallen ? 'finish' : 'heavy'], side: target, time: contact + 40};
-      this.play([...sounds, accent], tempo, skipTo);
-    } else this.play(sounds, tempo, skipTo);
+    this.play(move.sounds, tempo, skipTo);
   }
 
   prepare(names) {

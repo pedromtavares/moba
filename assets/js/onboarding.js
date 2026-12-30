@@ -48,6 +48,14 @@ export const OnboardingTraining = {
   destroyed() { document.removeEventListener('visibilitychange', this.report); }
 };
 
+// Register before LiveSocket. Phoenix can synchronously disconnect hooks in
+// its own pagehide listener, before the document becomes hidden.
+let leavingPage = false;
+export function initOnboardingLifecycle() {
+  window.addEventListener('pagehide', () => { leavingPage = true; }, true);
+  window.addEventListener('pageshow', () => { leavingPage = false; }, true);
+}
+
 // Passive observers only. CombatStage owns playback, the DOM and click guards.
 export const OnboardingBattle = {
   mounted() {
@@ -112,8 +120,10 @@ export const OnboardingBattle = {
   },
   updated() { this.refresh(); },
   disconnected() {
+    if (this.active && !this.offline) {
+      this.send(leavingPage ? 'battle_page_exit' : 'battle_connection_lost', this.turn);
+    }
     this.offline = true;
-    if (this.active) this.send('battle_disconnected', this.turn);
   },
   reconnected() { this.offline = false; this.refresh(); },
   destroyed() {

@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile, readdir} from 'node:fs/promises';
 import {faces, plate, paint, GUARD} from './faultline/art.js';
+import {drawImpact} from './faultline/impact.js';
 import {duel} from './faultline/duel.js';
 import {foregroundDetail} from './faultline/depth.js';
 import {sources} from './faultline/presence.js';
@@ -142,7 +143,7 @@ test('the viewer demonstrates control effects and keeps wards from striking the 
   const ward = previewMove(units, 'guardian_angel', 'Guardian Angel', true).event;
   assert.equal(ward.after.right.hp, ward.before.right.hp);
   assert.deepEqual(ward.signals, []);
-  assert.deepEqual(sequence(turn('walrus_punch'), units).sounds.map(s => s.name), ['walrus_punch']);
+  assert.deepEqual(sequence(turn('walrus_punch', {ultimate: true}), units).sounds.map(s => s.name), ['impact_ultimate']);
 });
 
 test('Shadow Word uses its resolved buff, including at full health and on copied spells', () => {
@@ -157,6 +158,24 @@ test('Shadow Word uses its resolved buff, including at full health and on copied
   assert.equal(copy.sounds.at(-1).name, 'shadow_word');
   for (const name of ['doom_pulse', 'pulse_nova_pulse', 'elder_dragon_form_pulse', 'fury_swipes_pulse',
     'shadow_word_restore', 'shadow_word_pulse', 'rupture_trigger']) assert.ok(moves[name], name);
+});
+
+test('only a resolved charging turn winds up, then the release hits on contact', () => {
+  for (const [code, ultimate, name, duration] of [
+    ['basic_attack', false, 'impact_basic', 490], ['illuminate', false, 'impact_skill', 710],
+    ['echo_stomp', false, 'impact_skill', 710],
+    ['assassinate', true, 'impact_ultimate', 1050], ['laguna_blade', true, 'impact_ultimate', 1050]
+  ]) {
+    if (channels.has(code)) {
+      const windup = sequence(turn(code, {ultimate, flag: 'Charging', after: turn().before,
+        signals: [{side: 'left', code: 'charging'}]}), units);
+      assert.deepEqual(windup.sounds.map(s => [s.name, s.time]), [['charging', 0]]);
+      assert.equal(windup.duration, 800);
+    }
+    const move = sequence(turn(code, {ultimate}), units);
+    assert.deepEqual(move.sounds.map(s => [s.name, s.time]), [[name, move.contact]]);
+    assert.equal(move.duration, duration);
+  }
 });
 
 test('charges, detonations, passives and disables follow resolved events on the correct side', () => {
@@ -177,11 +196,12 @@ test('charges, detonations, passives and disables follow resolved events on the 
   const reflected = sequence(turn('basic_attack', {cues: [{code: 'rupture', side: 'right', phase: 'trigger'}],
     signals: [{side: 'right', code: 'silenced'}, {side: 'left', code: 'disarmed'}]}), units);
   assert.deepEqual(reflected.sounds.map(s => [s.name, s.side]), [
-    ['magic', 'left'], ['magic', 'right'], ['magic', 'left'], ['silenced', 'right'], ['disarmed', 'left']
+    ['impact_basic', 'left'], ['magic', 'right'], ['magic', 'left'], ['silenced', 'right'], ['disarmed', 'left']
   ]);
   assert.equal(reflected.sounds[2].time - reflected.sounds[1].time, 128);
   for (const flag of ['Evaded', 'Miss', 'Guarded']) {
     const defended = sequence(turn('laguna_blade', {flag, after: turn().before}), units);
+    assert.deepEqual(defended.sounds, []);
     const response = defended.tracks[1];
     assert.equal(response.code, flag === 'Guarded' ? 'guard' : 'evade');
     assert.equal(response.side, 'right');
@@ -341,6 +361,8 @@ test('both sides can draw every skill and the other training screens on narrow a
         const move = sequence(event, units);
         let peak = 0;
         for (const p of [-.56, -.3, 0, .1, .16, .34, .6, .94]) {
+          drawImpact(ink, move, move.contact + p * move.recovery);
+          assert.equal(depth(), 0, code);
           batch.sample(move, move.contact + p * move.recovery, width / height);
           peak = Math.max(peak, batch.count);
           for (const group of batch.groups) {
@@ -475,8 +497,19 @@ test('sound is panned and retimed, and mute or cancellation also discards a late
   assert.equal(nodes[4].at, 2.08);
   stage.turn(sequence(turn('basic_attack', {after: {left: {hp: 94}, right: {hp: 0}}}), units), 1);
   await flushed();
-  assert.ok(sources.at(-1).endsWith('stamp.mp3'));
-  assert.equal(nodes.at(-1).playbackRate.value, .69);
+  assert.ok(sources.at(-1).endsWith('impact_basic.mp3'));
+  assert.equal(nodes.length, 6, 'a knockout plays a single impact');
+  assert.equal(nodes.at(-1).at, 2.155);
+  stage.turn(sequence(turn('echo_stomp', {flag: 'Charging', after: turn().before}), units), 1);
+  await flushed();
+  assert.equal(nodes.length, 7);
+  assert.equal(nodes.at(-1).at, 2);
+  assert.ok(sources.at(-1).endsWith('charging.mp3'));
+  stage.turn(sequence(turn('echo_stomp'), units), 1);
+  await flushed();
+  assert.equal(nodes.length, 8);
+  assert.equal(nodes.at(-1).at, 2.265);
+  assert.ok(sources.at(-1).endsWith('impact_skill.mp3'));
   document.hidden = true;
   listeners.get('visibilitychange')();
   assert.ok(nodes.every(n => n.stopped));

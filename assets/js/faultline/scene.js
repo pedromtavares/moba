@@ -2,8 +2,7 @@ import {faces, GUARD} from './art.js';
 import {clamp, createInk} from './ink.js';
 import {previewMove} from './sequence.js';
 import {duel} from './duel.js';
-import {CombatFX} from './webgl.js';
-import {loadReel} from './reel.js';
+import {CombatFX} from './impact.js';
 import {BattleBook} from './book.js';
 import {story} from './story.js';
 
@@ -99,8 +98,8 @@ export class ComicStage {
 
   prepareFX() {
     if (this.fx) return;
-    this.fx = new CombatFX(() => this.requestFrame());
-    if (this.fx.gl) this.el.append(this.fx.canvas);
+    this.fx = new CombatFX();
+    if (this.fx.ready) this.el.append(this.fx.canvas);
   }
 
   setPose(pose) {
@@ -148,11 +147,6 @@ export class ComicStage {
       for (const [code, image] of loaded.filter(Boolean)) this.images.set(code, image);
       if (this.gallery) this.setPose(GUARD);
       this.ready = true;
-      // Live turns cannot wait for a download. After the team art is ready,
-      // warm the shared reel while the player is choosing their first rival.
-      if (this.el.id === 'training-party' && !this.reduced && !navigator.connection?.saveData) {
-        loadReel('low').catch(() => {}); // Combat retries a failed preload.
-      }
       if (this.log) this.logUpdate(this.log);
       this.needsMeasure = true;
       this.entered = performance.now();
@@ -169,7 +163,7 @@ export class ComicStage {
     if (!W || !H) return false;
     if (this.vitals?.length) {
       // The two loadouts wrap independently. Place the highest row in the
-      // bottom fade of the 3D layer, below the smaller item activations.
+      // bottom fade of the effects layer, below the smaller item activations.
       const top = Math.min(...this.vitals.map(row => row.getBoundingClientRect().top));
       H = Math.min(H, Math.max(1, Math.round((top - rect.top) * 1.2)));
       this.fx.canvas.style.height = H + 'px';
@@ -269,9 +263,6 @@ export class ComicStage {
     const {mode, units} = this.state;
     let elapsed = 0;
     if (this.action) {
-      // User-triggered previews can wait for the first download. Live turns
-      // always follow the combat clock, even on an unavailable renderer.
-      if (this.action.units && this.fx?.gl && !this.fx.ready && !this.fx.disposed && !this.fx.gl.isContextLost()) return;
       const {move, tempo, playSounds} = this.action;
       if (this.action.start == null) {
         this.action.start = now;
@@ -284,15 +275,16 @@ export class ComicStage {
     if (this.combat || this.action) {
       const move = this.action?.move;
       const after = move && elapsed >= move.contact;
-      if (this.dirty || this.after !== after) {
-        this.after = after;
+      const beat = move && (after ? 'hit' : elapsed > move.contact * .58 ? 'swing' : 'windup');
+      if (this.dirty || this.beat !== beat) {
+        this.beat = beat;
         this.dirty = false;
         if (mode === 'battle' || this.inspecting) {
           const cast = this.action?.units || units;
           const snapshot = after ? move.event.after : move?.event.before;
           const subjects = snapshot ? cast.map(u => ({...u, ...snapshot[u.side]})) : cast;
           duel(this.ink, this.images, subjects, {
-            victory: !move && this.state.victory, intent: !move && this.intent,
+            move, beat, victory: !move && this.state.victory, intent: !move && this.intent,
             marks: this.state.marks, vista: vistas[this.state.tier] || 'caldera'
           });
         } else if (!this.combat) {
@@ -310,7 +302,7 @@ export class ComicStage {
     const age = this.reduced ? 1 : clamp((now - this.entered) / duration);
     const time = this.reduced ? 0 : now / 1000;
     // Let resting illustrations breathe at a lower frame rate. Full frame
-    // rate is reserved for 3D action.
+    // rate is reserved for combat.
     if (mode !== 'rival' && !this.action && !this.reduced && age >= 1 && now - this.lastPaint < 48) {
       this.requestFrame();
       return;

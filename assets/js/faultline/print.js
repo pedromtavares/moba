@@ -83,7 +83,7 @@ function strip(ink, images, units, move, fx) {
   halftone([0, 0, W * .22, 0, 0, H], .62);
   halftone([W, 0, W * .74, H, W, H], .72);
   ink.inkRays(W * cut, H * .45, event.number * .13, ultimate ? .76 : .35);
-  if (fx?.draw(move, move.contact + move.recovery * .09, Math.round(W * 1.6), Math.round(H * 1.6))) {
+  if (fx?.draw(move, move.contact + move.recovery * .09, Math.round(W * 1.6), Math.round(H * 1.6), true)) {
     ctx.drawImage(fx.canvas, 0, 0, W, H);
   }
   shade(0, H * .44, W, H * .56, [[0, '#0b061000'], [1, '#0c0515f3']]);

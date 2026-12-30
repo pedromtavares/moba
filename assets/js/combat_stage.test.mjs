@@ -79,7 +79,7 @@ test('a LiveView patch keeps the reward hidden when speed changes on a held repl
   assert.deepEqual(hook.queue, [scene.events[1]]);
 });
 
-test('Fast halves contact and autoplay delays, and Instant schedules neither', async t => {
+test('Fast shortens contact and autoplay delays, and Instant schedules neither', async t => {
   const delays = [];
   let runTimer;
   t.mock.method(globalThis, 'setTimeout', (callback, delay) => {
@@ -102,7 +102,7 @@ test('Fast halves contact and autoplay delays, and Instant schedules neither', a
   hook.speed = 'instant';
   await hook.wait(400);
   await hook.wait(160);
-  assert.deepEqual(delays, [800, 320, 400, 160]);
+  assert.deepEqual(delays, [400, 160, 240, 96]);
 });
 
 test('Instant renders the latest saved state and advances autoplay without replaying queued effects', async () => {
@@ -376,7 +376,7 @@ test('a speed change mid-swing keeps both training beats aligned while the paint
   const move = {actor:'left',target:'right',kind:'spell',before:vitals,after:vitals};
   await hook.play(move,1);
   await hook.play(move,1);
-  assert.deepEqual(elapsed,[2,1030,1020,1,515,510]);
+  assert.deepEqual(elapsed,[1,515,510,.6,309,306]);
 });
 
 test('a skipped training hit cannot apply stale vitals to the next pair', async t => {
@@ -495,7 +495,7 @@ test('health percentages stay centered and update with each combat state', () =>
 test('training autoplay waits until animation is idle and emits each frame once', async () => {
   const sent = [];
   const target = {};
-  const hook = {...CombatStage, epoch: 1, busy: true, scene: {finished: false, trainingPlayback: {enabled: true, frame: 'duel:1'}}, el: {closest: () => target}, wait: async () => {}, pushEventTo: (...args) => sent.push(args)};
+  const hook = {...CombatStage, epoch: 1, busy: true, scene: {finished: false, events: [], trainingPlayback: {enabled: true, frame: 'duel:1'}}, el: {closest: () => target}, wait: async () => {}, pushEventTo: (...args) => sent.push(args)};
   hook.trainingReady();
   assert.equal(sent.length, 0);
   hook.busy = false;
@@ -514,7 +514,7 @@ test('training autoplay waits until animation is idle and emits each frame once'
 test('navigation or a changed frame cancels a queued training autoplay request', async () => {
   let done;
   const sent = [];
-  const hook = {...CombatStage, epoch: 1, busy: false, scene: {finished: true, trainingPlayback: {enabled: true, frame: 'old'}}, el: {closest: () => ({})}, wait: () => new Promise(resolve => { done = resolve; }), pushEventTo: (...args) => sent.push(args)};
+  const hook = {...CombatStage, epoch: 1, busy: false, scene: {finished: true, events: [], trainingPlayback: {enabled: true, frame: 'old'}}, el: {closest: () => ({})}, wait: () => new Promise(resolve => { done = resolve; }), pushEventTo: (...args) => sent.push(args)};
   hook.trainingReady();
   hook.epoch++;
   done();

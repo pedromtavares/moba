@@ -1,5 +1,5 @@
 import {createInk} from './ink.js';
-import {CombatFX} from './webgl.js';
+import {CombatFX} from './impact.js';
 import {duel} from './duel.js';
 import {scars} from './direction.js';
 import {panelName} from './sequence.js';
@@ -56,10 +56,8 @@ export class BattleBook {
       return;
     }
     if (!this.fx) {
-      this.fx = new CombatFX(() => {
-        if (!this.root.hidden) this.print();
-      });
-      if (this.fx.gl) this.canvas.after(this.fx.canvas);
+      this.fx = new CombatFX();
+      if (this.fx.ready) this.canvas.after(this.fx.canvas);
     }
     const changing = this.key !== key;
     if (changing) {

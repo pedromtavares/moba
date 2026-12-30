@@ -273,7 +273,7 @@
 
 .game-page .combat-stage {
   .stage-control-labels { position: absolute; z-index: 2; top: 29%; left: 50%; transform: translateX(-50%); display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; max-width: 90%; pointer-events: none; }
-  // Keep badges with the name, outside the 3D strike. Their row follows
+  // Keep badges with the name, outside the strike. Their row follows
   // the height of the heading, even when the hero name wraps.
   .stage-world:has(.stage-vfx) {
     .stage-fighter { display: flex; flex-direction: column; }

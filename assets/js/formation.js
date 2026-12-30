@@ -89,7 +89,8 @@ export function mountFormation(el) {
     if (mode === 'battle') {
       const skills = state?.units.flatMap(unit =>
         [basicAttack(unit.code), ...(unit.build?.skills || []).map(skill => skill.code)]) || [];
-      audio.prepare(new Set([...skills.filter(s => s !== 'rupture'), 'stunned', 'silenced', 'disarmed', 'evaded', 'stamp', 'gather', 'page']));
+      audio.prepare(new Set(['impact_basic', 'impact_skill', 'impact_ultimate', 'charging',
+        ...skills.filter(s => s !== 'rupture'), 'stunned', 'silenced', 'disarmed', 'evaded', 'gather', 'page']));
     } else if (camp) {
       audio.prepare(['brush', 'stamp']);
     }

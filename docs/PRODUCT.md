@@ -266,7 +266,7 @@ On the first team a player starts training, each set of three targets and each l
 
 Team rewards are triple the solo amount for each resource. **Shared** splits a normal battle reward across all three heroes. **Focus** gives it to the hero who fought. League and Roshan rewards always split across the roster. Each team hero caps at level 30 and 30,000 earned gold. Excess XP and gold are redirected independently to other heroes with room. A level-30 hero can still fight league challenges, but can no longer start a normal target battle in either reward mode.
 
-The opening 3v3 costs one training turn. A win pays 600 XP and 500 gold per hero, including a one-time 100 XP bonus. Every hero reaches level 2, including reserves. League rank and challenge attempts stay unchanged. The entire roster recovers. A loss refunds the turn and preserves the bonus for the first target win. Medium and Focus wins already reach the level threshold and keep their normal rewards. Replays and restarts cannot repeat the opening match or award a used bonus.
+The opening 3v3 costs one training turn. The game randomly draws three distinct starter heroes outside the player’s draft. They have level-one skills, no gear and 105, 135 and 185 HP in lineup order. A win pays 600 XP and 500 gold per hero, including a one-time 100 XP bonus. Every hero reaches level 2, including reserves. League rank and challenge attempts stay unchanged. The entire roster recovers. A loss refunds the turn and preserves the bonus for the first target win. Medium and Focus wins already reach the level threshold and keep their normal rewards. Replays and restarts cannot repeat the opening match or award a used bonus.
 
 ### 3.3 League challenges
 

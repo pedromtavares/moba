@@ -34,6 +34,7 @@ test('the mixer covers the full game catalog, including every variation of each 
   };
   for (const skill of skills.filter(s => s.level === 1)) collect(skill.code, 'skills', skill.passive);
   for (const state of Object.keys(statusNames)) collect(state, 'states');
+  for (const hit of ['impact_basic', 'impact_skill', 'impact_ultimate']) collect(hit, 'impacts');
   for (const weapon of ['blade', 'magic', 'blunt', 'shot']) collect(weapon, 'attacks');
   for (const [variant, cue] of Object.entries(cues)) {
     assert.ok(variants(cue.name, 'interface').includes(variant));
@@ -42,18 +43,18 @@ test('the mixer covers the full game catalog, including every variation of each 
   assert.deepEqual(sounds, new Set(clips.filter(c => c.endsWith('.mp3'))));
 });
 
-test('trap plant, release and mixed Rupture previews reproduce the live timing and voice levels', () => {
+test('trap plant and release keep their own mix alongside shared impacts', () => {
   const units = [{side: 'left', code: 'sniper'}, {side: 'right', code: 'lina'}];
   const hp = {left: {hp: 100}, right: {hp: 100}};
-  const play = (code, cues = []) => sequence({actor: 'left', target: 'right', code, before: hp, after: hp, cues}, units);
+  const play = (code, cues = []) => sequence({actor: 'left', target: 'right', code, ultimate: true, before: hp, after: hp, cues}, units);
   const trap = 'psionic_trap';
   const live = play('rupture', [{side: 'left', code: trap, phase: 'release'}]);
   const relative = (notes, origin) => notes.map(note => ({...note, time: note.time - origin}));
   const planted = play(trap).sounds;
   assert.deepEqual(relative(planted, planted[0].time), score(trap, 'plant'));
-  assert.deepEqual(relative(live.sounds.slice(2), live.sounds[2].time), score(trap, 'release'));
+  assert.deepEqual(relative(live.sounds.slice(1), live.sounds[1].time), score(trap, 'release'));
   const combined = score('rupture', 'cast', 'shot');
-  assert.deepEqual(relative(live.sounds.slice(0, 2), live.sounds[0].time), combined);
+  assert.deepEqual(relative(live.sounds.slice(0, 1), live.contact), score('impact_ultimate', 'cast'));
   assert.deepEqual(combined.map(note => [note.name, note.channel, note.time, note.side]),
     [['shot', 'rupture', 0, 'left'], ['shot', 'rupture', 128, 'right']]);
 });

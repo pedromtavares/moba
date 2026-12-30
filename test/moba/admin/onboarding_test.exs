@@ -19,26 +19,13 @@ defmodule Moba.Admin.OnboardingTest do
     scope: scope,
     team: team
   } do
-    {:ok, start} =
-      TeamRuns.update(scope, team, fn run ->
-        [target | rest] = run.targets[1]
-        enemy = simple_unit(target.opponent, 5000, 1)
-        run = put_in(run.heroes[1], simple_unit(run.heroes[1], 5000, 100))
-        run = put_in(run.targets[1], [%{target | opponent: enemy, defender: enemy.hero} | rest])
-        TeamTraining.battle(run, target.id)
-      end)
-
-    {:ok, exchange} =
-      TeamRuns.update(scope, start, fn run ->
-        run = TeamTraining.battle_action(scope, run, %{auto: true})
-        TeamTraining.battle_action(scope, run, %{auto: true})
-      end)
+    exchange = play_until_reply(scope, team)
+    day = NaiveDateTime.add(team.inserted_at, 1, :day)
 
     for {name, number} <- [{"attack_clicked", 1}, {"attack_blocked_during_animation", 3}, {"player_turn_ready", 3}] do
       Moba.Onboarding.observe(scope, %{"event" => name, "team" => team.id, "turn" => number, "device" => "mobile"})
     end
 
-    day = NaiveDateTime.add(team.inserted_at, 1, :day)
     fresh = Report.report(@admin, %{}, NaiveDateTime.add(day, -1))
     assert fresh.open == 1
     assert fresh.unfinished == 0
@@ -66,6 +53,23 @@ defmodule Moba.Admin.OnboardingTest do
     assert metric(full.funnel, "finish").count == 0
     assert metric(full.progress, "level_up").count == 0
     assert metric(full.reply, "third").count == 0
+  end
+
+  test "exits, connection losses and legacy events stay separate after the reply", %{scope: scope, team: team} do
+    play_until_reply(scope, team)
+    day = NaiveDateTime.add(team.inserted_at, 1, :day)
+
+    for {event, label} <- [
+          {"battle_disconnected", "Unclassified disconnect after the reply (legacy)"},
+          {"battle_page_exit", "Page exit or reload after the reply"},
+          {"battle_connection_lost", "Connection lost after the reply"}
+        ] do
+      Moba.Onboarding.observe(scope, %{"event" => event, "team" => team.id, "turn" => 3, "device" => "mobile"})
+      report = Report.report(@admin, %{}, day)
+      assert report.stops == [{label, 1}]
+      assert metric(report.observations, event).count == 1
+      Repo.delete!(Repo.get_by!(Event, event: event))
+    end
   end
 
   test "draft, repeat, bot and account-owned teams are excluded, and a guest claim is retained", %{
@@ -156,6 +160,25 @@ defmodule Moba.Admin.OnboardingTest do
     assert metric(report.observations, "continue_training_clicked").count == 0
     assert metric(report.funnel, "second_finish").count == 1
     assert metric(report.progress, "skill_spent").count == 0
+  end
+
+  defp play_until_reply(scope, team) do
+    {:ok, start} =
+      TeamRuns.update(scope, team, fn run ->
+        [target | rest] = run.targets[1]
+        enemy = simple_unit(target.opponent, 5000, 1)
+        run = put_in(run.heroes[1], simple_unit(run.heroes[1], 5000, 100))
+        run = put_in(run.targets[1], [%{target | opponent: enemy, defender: enemy.hero} | rest])
+        TeamTraining.battle(run, target.id)
+      end)
+
+    {:ok, exchange} =
+      TeamRuns.update(scope, start, fn run ->
+        run = TeamTraining.battle_action(scope, run, %{auto: true})
+        TeamTraining.battle_action(scope, run, %{auto: true})
+      end)
+
+    exchange
   end
 
   defp win(scope, record) do

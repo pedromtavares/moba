@@ -15,13 +15,13 @@
 
 [CombatScene](../lib/moba_web/v2/components/combat_scene.ex) sends the resolved action, later skill triggers and item activations with the caster’s side. [sequence.js](../assets/js/faultline/sequence.js) aligns them to the same impact as the health bars and audio. Active items wind up before contact. Passive effects, including defensive gear, play only on a recorded trigger. A forged slot can produce two activations. Multiple effect keys from the same item and owner produce one animation. Stat bonuses alone never fire an item.
 
-[duel.js](../assets/js/faultline/duel.js) draws the illustrated backplate when the state or canvas size changes. [webgl.js](../assets/js/faultline/webgl.js) renders the moving geometry in a separate WebGL 2 canvas for training, duels, skill previews and the battle book. [reel.js](../assets/js/faultline/reel.js) samples Blender keyframes and deterministic debris at any time, including when exporting a still. [metal.js](../assets/js/faultline/metal.js) handles dynamic lighting, the volume pass for smoke and fire, and bloom. The landing, draft and training scenes keep their ink motion outside combat.
+[duel.js](../assets/js/faultline/duel.js) switches between painted poses at windup, swing and contact. [impact.js](../assets/js/faultline/impact.js) draws the moving effects in a second 2D canvas. Live combat, skill previews and battle book panels sample the same saved turn. Normal playback takes 490 ms for a basic attack, 710 ms for a skill, 800 ms for a charging turn and 1,050 ms for an ultimate, plus 128 ms when a trap goes off first.
 
-Click the ultimate artwork in team creation or **Preview** in solo creation, then select a skill. Normal and Fast preserve the impact point at different speeds. Instant skips the sequence. Reduced motion shows a still preview. If WebGL 2 or the reel is unavailable, the portraits, turn results, controls and log remain usable.
+Click the ultimate artwork in team creation or **Preview** in solo creation, then select a skill. Fast plays each action in 60% of its normal time. Instant skips the sequence. Reduced motion shows a still preview.
 
-### Rebuilding the reel
+### Archived 3D reel
 
-The game ships [duel.fxb](../assets/static/assets/combat/duel.fxb). Webpack copies it with the other static assets. After the training portraits load, the browser preloads the reel at low priority unless reduced motion or data saver is enabled. Combat, previews and replays share the decoded geometry. Building or deploying the game only needs the exported file.
+The browser no longer requests [duel.fxb](../assets/static/assets/combat/duel.fxb) or requires WebGL. The original Blender sources and reel remain available for reference and catalog tests.
 
 Run this from the repository root with Blender 5.3. The optional final argument saves an editable copy with one collection and timeline marker per clip.
 
@@ -30,7 +30,7 @@ blender --background --factory-startup --python-exit-code 1 \
   --python assets/blender/build.py -- --blend /tmp/Combat.blend
 ```
 
-On macOS the Blender executable is typically `/Applications/Blender.app/Contents/MacOS/Blender`. [build.py](../assets/blender/build.py) generates the file from the Python sources each time. Keep lasting changes in those sources and commit the rebuilt `.fxb` alongside them. The Workbench scene shows poses and materials. Use the game to review final lighting and emitters.
+On macOS the Blender executable is typically `/Applications/Blender.app/Contents/MacOS/Blender`. [build.py](../assets/blender/build.py) generates the file from the Python sources each time. Keep lasting changes in those sources and commit the rebuilt `.fxb` alongside them. The Workbench scene shows poses and materials.
 
 - Author props in [models.py](../assets/blender/models.py), with Y up and the camera on positive Z. The exporter shares indexed mesh data and packs surface normals, material and ambient occlusion with each vertex.
 - Author moves in [spells.py](../assets/blender/spells.py) and [items.py](../assets/blender/items.py). A clip’s base name matches its catalog code. A suffix selects a specific phase such as `_charge`, `_plant`, `_release` or `_pulse`.
@@ -47,7 +47,7 @@ Open **Admin → Mixer** at `/admin/mixer`. Click a portrait to play from the st
 
 Edits stay local until **Save for the game**. Players receive the saved mix on their next full page load. **Discard changes** returns to the saved mix. Resetting a row to 0 dB restores the original level after saving.
 
-Keep MP3 files under [assets/faultline](../assets/static/assets/faultline) keyed by code. [SoundMix](../lib/moba/sound_mix.ex) groups the recordings, and [mix.js](../assets/js/faultline/mix.js) defines the playback levels, pitches and timing for both the game and mixer. Variations share a fader. Rupture has its own gain and plays two staggered hits from the selected weapon.
+Keep MP3 files under [assets/faultline](../assets/static/assets/faultline) keyed by code. [SoundMix](../lib/moba/sound_mix.ex) groups the recordings, and [mix.js](../assets/js/faultline/mix.js) defines the playback levels, pitches and timing for both the game and mixer. The three **Battle impacts** faders control basic attacks, skills and ultimates at contact. **Charging** plays once at the start of a turn flagged as charging, including Echo Stomp, Illuminate and Assassinate. The release uses its normal impact. Skill previews, traps and secondary triggers keep their individual recordings. Rupture’s preview and triggered effect use the selected weapon at two pitches.
 
 ## Reading a fight
 

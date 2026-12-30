@@ -31,6 +31,9 @@ defmodule MobaWeb.Admin.MixerControllerTest do
     end
 
     for {section, code} <- [
+          impacts: "impact_basic",
+          impacts: "impact_skill",
+          impacts: "impact_ultimate",
           skills: "decay",
           ultimates: "laguna_blade",
           passives: "feast",

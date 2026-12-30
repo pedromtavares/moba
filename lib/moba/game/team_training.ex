@@ -144,7 +144,9 @@ defmodule Moba.Game.TeamTraining do
     sync_progress(%{run | phase: :playing, heroes: heroes})
   end
 
-  # Opponents use full level-one builds, but only the drafted team gets starter gear.
+  # Slot health makes the first knockout quick even if we draw a tank.
+  # Keep the level-one skills, initiative and damage rules of the rolled heroes.
+  @opening_hp [105, 135, 185]
   defp opening_match(run) do
     excluded = excluded_avatar_codes(run, [])
 
@@ -152,11 +154,13 @@ defmodule Moba.Game.TeamTraining do
       run.catalog.avatars
       |> Enum.filter(&(is_nil(&1.level_requirement) && &1.code not in excluded))
       |> Enum.take_random(3)
+      |> Enum.zip(@opening_hp)
       |> Enum.with_index(1001)
-      |> Enum.map(fn {avatar, id} ->
+      |> Enum.map(fn {{avatar, hp}, id} ->
         unit = Loadouts.build_loadout(run.catalog, avatar, :dire, id, 0)
         order = Game.Skills.default_skill_order(unit.hero.skills)
-        %{unit | hero: %{unit.hero | bot_difficulty: "moderate", skill_order: order}, auto_buy: false, final_build: []}
+        hero = %{unit.hero | total_hp: hp, bot_difficulty: "moderate", skill_order: order}
+        %{unit | hero: hero, auto_buy: false, final_build: []}
       end)
 
     if length(opponents) == 3 do

@@ -17,7 +17,7 @@ import {initGameConfirmations} from "./game_feedback";
 import {initTooltips, hideTooltips} from "./tooltips";
 import {initAnalytics} from "./analytics";
 import {initLanding} from "./landing";
-import {observe, OnboardingBattle, OnboardingTraining, OnboardingReveal} from "./onboarding";
+import {observe, initOnboardingLifecycle, OnboardingBattle, OnboardingTraining, OnboardingReveal} from "./onboarding";
 import {initReturnInvitation} from "./return_invitation";
 import {initGameFullscreen} from "./game_fullscreen";
 import {initTrainingControls} from "./training_controls";
@@ -59,6 +59,7 @@ window.addEventListener("phx:page-loading-stop", () => {
 // The public cover and draft share one document. The regular POST enters
 // /training with a player session before the first LiveSocket is created.
 if (!landing && !mixer) {
+  initOnboardingLifecycle();
   const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content");
   const liveSocket = new LiveSocket("/live", Socket, {
     hooks: {...Hooks, Formation, CommunityPager, OnboardingTraining, OnboardingBattle, OnboardingReveal, ListingPager: {...ListingPager, hideTooltips}},

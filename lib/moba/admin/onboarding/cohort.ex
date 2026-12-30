@@ -156,6 +156,8 @@ defmodule Moba.Admin.Onboarding.Cohort do
                "player_turn_ready",
                "attack_clicked",
                "attack_blocked_during_animation",
+               "battle_page_exit",
+               "battle_connection_lost",
                "battle_disconnected"
              ],
            do: Map.put(acc, event.event <> "_3", event.inserted_at),

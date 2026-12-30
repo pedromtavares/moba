@@ -30,7 +30,7 @@ defmodule Moba.OnboardingRewardsTest do
     assert Enum.all?(TeamTraining.team(won), &(&1.hero.level == 2 && &1.hero.skill_levels_available == 1))
   end
 
-  test "the opposing team has full level-one skills and stats without starter items", ctx do
+  test "opening rivals have increasing health, level-one skills and no starter items", ctx do
     run = opening_run(ctx)
     e = TeamTraining.active_encounter(run)
     assert e.kind == :opening_match
@@ -46,9 +46,13 @@ defmodule Moba.OnboardingRewardsTest do
     assert opening.attacker.total_hp == hd(e.radiant).hp
     assert opening.attacker.total_mp == hd(e.radiant).energy
 
+    assert Enum.map(e.dire, & &1.hp) == [105, 135, 185]
+    assert opening.defender.total_hp == 105
+
     for %{hero: hero} = unit <- e.dire do
       assert hero.level == 1
-      assert hero.total_hp == hero.avatar.total_hp
+      assert hero.total_hp == unit.hp
+      assert hero.total_hp < hero.avatar.total_hp
       assert hero.atk == hero.avatar.atk
       assert hero.armor == hero.avatar.armor
       assert hero.items == []

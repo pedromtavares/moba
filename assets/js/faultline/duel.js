@@ -1,11 +1,10 @@
-import {plate, paint, GUARD, RECOIL} from './art.js';
+import {plate, paint, GUARD, STRIKE, GAZE, RECOIL} from './art.js';
 import {transformed} from './sequence.js';
 import {condition, fracture} from './imprints.js';
 import {frameBoss, overreach} from './depth.js';
 
-// Static illustration only. Draw once for the current saved state and again
-// on resize or a change of state. All action is in the 3D layer above it.
-export function duel(ink, images, units, {victory, vista, marks, intent} = {}) {
+// Repaint only on a pose change. The transparent ink layer animates independently.
+export function duel(ink, images, units, {victory, vista, marks, intent, move, beat} = {}) {
   const {ctx, W, H, slim, crackPoints, fault, shade, flare, halftone, poly} = ink;
   const edge = W * .502;
   const path = crackPoints(edge, .144);
@@ -32,13 +31,18 @@ export function duel(ink, images, units, {victory, vista, marks, intent} = {}) {
     } else {
       const code = transformed(unit) && images.has('elder_dragon') ? 'elder_dragon' : unit.code;
       const dead = unit.hp <= 0;
-      const pose = dead ? RECOIL : GUARD;
+      const acting = move && move.actor === unit.side && !move.stunned;
+      const close = acting && !move.charging && move.ultimate && beat === 'windup';
+      const strike = acting && !move.charging && !close;
+      const hit = beat === 'hit' && move.shot.landed && move.target === unit.side;
+      const pose = dead || hit ? RECOIL : close ? GAZE : strike ? STRIKE : GUARD;
       const frame = plate(images, code, pose);
       const boss = !left && code === 'boss' && !dead;
       const reach = boss ? slim ? .012 : .059 : 0;
       const bounds = [left ? -2 : edge - W*.093 - 2, -2, left ? edge + W*.093 + 2 : W + 2, H + 2];
-      const focus = [W * ((left ? .27 : .73) - reach), H * .41];
-      const zoom = 1.1 + reach;
+      const shift = strike ? (beat === 'swing' ? .085 : .042) : hit ? -.05 : 0;
+      const focus = [W * ((left ? .27 : .73) + dir * shift - reach), H * .41];
+      const zoom = close ? 1.52 : 1.1 + reach + (strike || hit ? .12 : 0);
       if (boss) frameBoss(ink, frame, bounds, focus, edge, zoom);
       if (dead) ctx.filter = 'grayscale(.92) brightness(.58)';
       const eye = paint(ctx, frame, bounds, focus, zoom, !left);

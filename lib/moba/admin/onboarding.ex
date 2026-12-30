@@ -27,7 +27,9 @@ defmodule Moba.Admin.Onboarding do
     {"attack_clicked", "Attack clicked", "start"},
     {"auto_battle_enabled", "Auto enabled", "start"},
     {"attack_blocked_during_animation", "Tapped during playback", "start"},
-    {"battle_disconnected", "Battle disconnected", "start"},
+    {"battle_page_exit", "Page exit or reload", "start"},
+    {"battle_connection_lost", "Connection lost", "start"},
+    {"battle_disconnected", "Unclassified disconnect (legacy)", "start"},
     {"battle_result_visible", "Result visible", "finish"},
     {"continue_training_clicked", "Continue or upgrade clicked", "finish"},
     {"training_returned", "Camp after battle 1", "finish"}
@@ -151,8 +153,10 @@ defmodule Moba.Admin.Onboarding do
       m["third"] -> "Three or more turns"
       m["reply"] && m["attack_clicked_3"] -> "Clicked next attack without a saved turn"
       m["reply"] && m["attack_blocked_during_animation_3"] -> "Tapped during the reply without a later click"
+      m["reply"] && m["battle_connection_lost_3"] -> "Connection lost after the reply"
+      m["reply"] && m["battle_page_exit_3"] -> "Page exit or reload after the reply"
       m["reply"] && m["player_turn_ready_3"] -> "Next attack visible without a click"
-      m["reply"] && m["battle_disconnected_3"] -> "Disconnected after the reply"
+      m["reply"] && m["battle_disconnected_3"] -> "Unclassified disconnect after the reply (legacy)"
       m["reply"] && m["team_created"] -> "Replied, no next attack view recorded"
       m["reply"] -> "Opponent replied before tracking began"
       m["turn"] -> "Other unfinished exchange"

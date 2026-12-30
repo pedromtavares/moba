@@ -41,9 +41,7 @@ export const cues = {
   forward: {name: 'page', volume: .53, rate: 1.08},
   back: {name: 'page', volume: .53, rate: .9},
   victory: {name: 'page', volume: .52, rate: .85},
-  upgrade: {name: 'stamp', volume: .49, rate: 1.13},
-  heavy: {name: 'stamp', volume: .59, rate: .84},
-  finish: {name: 'stamp', volume: .59, rate: .69}
+  upgrade: {name: 'stamp', volume: .49, rate: 1.13}
 };
 
 const phases = {

@@ -66,7 +66,7 @@ function refresh(row) {
 }
 
 const names = {slot1: 'Hero 1', slot2: 'Hero 2', slot3: 'Hero 3', gather: 'Select', page: 'Open', forward: 'Next', back: 'Previous',
-  victory: 'Victory', upgrade: 'Upgrade', heavy: 'Hit', finish: 'Finish', trigger: 'Trigger',
+  victory: 'Victory', upgrade: 'Upgrade', trigger: 'Trigger',
   basic: 'Attack', status: 'Status', cast: 'Cast', release: 'Release', plant: 'Plant', repeat: 'Repeat', pulse: 'Pulse'};
 
 export function initMixer(root) {

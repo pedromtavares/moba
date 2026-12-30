@@ -2,12 +2,13 @@ import {connectVoice, cues, decibels, masterLevel, stateSound, voices} from './f
 import {traps} from './faultline/sequence.js';
 
 const uiVariants = {
-  brush: ['slot1', 'slot2', 'slot3'], gather: ['gather'], stamp: ['heavy', 'finish', 'upgrade'],
+  brush: ['slot1', 'slot2', 'slot3'], gather: ['gather'], stamp: ['upgrade'],
   page: ['page', 'forward', 'back', 'victory']
 };
 
 export function variants(code, group, passive) {
   if (group === 'interface') return uiVariants[code];
+  if (group === 'impacts') return ['cast'];
   if (group === 'attacks') return ['basic'];
   if (group === 'states') return ['status'];
   if (traps.has(code)) return ['release', 'plant', 'cast'];
@@ -20,8 +21,7 @@ export function variants(code, group, passive) {
 export function score(code, variant, weapon) {
   if (variant === 'status') return [stateSound(code)];
   if (Object.hasOwn(cues, variant)) {
-    const side = variant === 'heavy' || variant === 'finish' ? 'left' : 'center';
-    return [{...cues[variant], side, time: 0}];
+    return [{...cues[variant], side: 'center', time: 0}];
   }
   return voices(code, variant, weapon);
 }

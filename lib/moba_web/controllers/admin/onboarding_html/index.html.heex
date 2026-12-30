@@ -130,7 +130,9 @@
           <.metrics :if={@report.tracked > 0} id="browser-steps" heading="Observation" steps={@report.observations} />
           <p :if={@report.tracked == 0} class="ob-placeholder">Browser observations begin with the tracking release.</p>
           <p class="ob-footnote">
-            Disconnects include reloads. A hidden tab, lost connection or blocked request can leave gaps in browser data.
+            Page exits include reloads and browser navigation. Connection losses occur while the page stays open.
+            Older clients combined both events. Rates use all tracked starts, including older clients.
+            Events can be missed if the browser closes or loses connectivity.
           </p>
         </section>
         <section class="ob-panel">

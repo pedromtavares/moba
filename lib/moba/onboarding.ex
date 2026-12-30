@@ -9,7 +9,8 @@ defmodule Moba.Onboarding do
 
   @draft_events ~w(landing_viewed play_clicked draft_viewed hero_picked_1 hero_picked_2 hero_picked_3)
   @team_events ~w(training_viewed battle_screen_ready battle_result_visible continue_training_clicked training_returned first_victory_visible upgrade_skills_clicked)
-  @turn_events ~w(player_turn_ready attack_clicked attack_blocked_during_animation auto_battle_enabled battle_disconnected)
+  @turn_events ~w(player_turn_ready attack_clicked attack_blocked_during_animation auto_battle_enabled
+                  battle_page_exit battle_connection_lost battle_disconnected)
 
   def observe(
         %{user: nil, player_id: nil, visit_id: visit},

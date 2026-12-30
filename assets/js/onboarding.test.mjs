@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {OnboardingBattle, OnboardingTraining, OnboardingReveal} from './onboarding.js';
+import {initOnboardingLifecycle, OnboardingBattle, OnboardingTraining, OnboardingReveal} from './onboarding.js';
 
 function browser(t) {
   const calls = [];
@@ -88,7 +88,7 @@ test('a hidden, busy or disconnected battle cannot register a ready attack or a 
   hook.viewport.show(attack);
   hook.disconnected();
   hook.playback.callback();
-  assert.deepEqual(names().slice(4), ['auto_battle_enabled', 'battle_disconnected']);
+  assert.deepEqual(names().slice(4), ['auto_battle_enabled', 'battle_connection_lost']);
   el.dataset.active = 'false';
   const result = {dataset: {firstVictory: 'true'}};
   nodes['#training-battle-result'] = result;
@@ -107,6 +107,46 @@ test('a hidden, busy or disconnected battle cannot register a ready attack or a 
   assert.deepEqual(listeners, {});
   assert.deepEqual(hook.viewport.nodes, []);
   assert.deepEqual(hook.playback.nodes, []);
+});
+
+test('pagehide and the socket teardown count as one exit, even across a cached page restore', t => {
+  const {calls, listeners, names} = browser(t);
+  initOnboardingLifecycle();
+  const dataset = {onboardingTeam: '49', active: 'true', onboardingTurn: '3'};
+  const hook = {...OnboardingBattle, el: {dataset, querySelector: () => null}};
+  hook.mounted();
+  listeners.pagehide();
+  hook.disconnected();
+  assert.deepEqual(names(), ['battle_page_exit']);
+  assert.equal(calls[0].body.turn, 3);
+  listeners.pageshow();
+  hook.reconnected();
+  hook.disconnected();
+  listeners.pagehide();
+  hook.disconnected();
+  listeners.pageshow();
+  assert.deepEqual(names(), ['battle_page_exit', 'battle_connection_lost']);
+  hook.destroyed();
+});
+
+test('a hidden tab is not a page exit and leaving a finished battle sends neither event', t => {
+  const {doc, listeners, names} = browser(t);
+  initOnboardingLifecycle();
+  const dataset = {onboardingTeam: '50', active: 'true', onboardingTurn: '1'};
+  const hook = {...OnboardingBattle, el: {dataset, querySelector: () => null}};
+  hook.mounted();
+  doc.hidden = true;
+  listeners.visibilitychange();
+  assert.deepEqual(names(), []);
+  hook.disconnected();
+  assert.deepEqual(names(), ['battle_connection_lost']);
+  dataset.active = 'false';
+  hook.reconnected();
+  listeners.pagehide();
+  hook.disconnected();
+  listeners.pageshow();
+  assert.deepEqual(names(), ['battle_connection_lost']);
+  hook.destroyed();
 });
 
 test('a first win on a retry never overwrites the first-battle observations', t => {

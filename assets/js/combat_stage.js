@@ -1,6 +1,6 @@
 const number = value => Math.round(Number(value) || 0);
 const percent = (value, total) => total > 0 ? Math.max(0, Math.min(100, value / total * 100)) : 0;
-const speedDurations = {normal: 2, fast: 1, instant: 0};
+const speedDurations = {normal: 1, fast: .6, instant: 0};
 
 // Choose the largest square icons that fit the fixed effects area, preferring one row.
 export const effectGrid = (count, width, height, maxSize = 72, gap = 6) => {
@@ -114,9 +114,9 @@ export default {
     const pending = {frame};
     this.pendingTrainingFrame = pending;
     const epoch = this.epoch;
-    const linger = this.reader && this.speed === 'normal' && this.scene.events.length ? 515 : 160;
+    const linger = this.scene.events.length ? 85 : 120;
     const advanced = this.reader?.approved === frame;
-    this.wait(advanced ? 0 : this.scene.finished ? 650 : linger).then(() => {
+    this.wait(advanced ? 0 : this.scene.finished ? 320 : linger).then(() => {
       if (this.pendingTrainingFrame !== pending) return;
       this.pendingTrainingFrame = null;
       if (epoch !== this.epoch || !this.scene.trainingPlayback?.enabled || this.scene.trainingPlayback.frame !== frame) return;
@@ -485,7 +485,7 @@ export default {
           });
           this.endStep = null;
         } else if (this.speed === 'normal' && !document.hidden && !this.motion.matches) {
-          await this.wait(340);
+          await this.wait(85);
         }
       }
     } finally {
@@ -522,7 +522,7 @@ export default {
     if (timeline) await this.wait(timeline.recovery, tempo);
   },
 
-  wait(duration, tempo = speedDurations[this.speed] ?? 2) {
+  wait(duration, tempo = speedDurations[this.speed] ?? 1) {
     if (this.speed === 'instant') return Promise.resolve();
     return new Promise(resolve => {
       const timer = setTimeout(() => { this.waits.delete(timer); resolve(); }, duration * tempo);

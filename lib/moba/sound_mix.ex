@@ -10,6 +10,7 @@ defmodule Moba.SoundMix do
   @channels MapSet.new(["rupture" | @recordings])
   @limits {-36, 12}
   @groups [
+    {"impacts", "Battle impacts", "game-swords"},
     {"skills", "Skills", "game-magic"},
     {"ultimates", "Ultimates", "game-power"},
     {"passives", "Passives", "game-armor"},
@@ -18,6 +19,9 @@ defmodule Moba.SoundMix do
     {"interface", "Interface", "game-battle-log"}
   ]
   @labels %{
+    "impact_basic" => "Basic attack",
+    "impact_skill" => "Skill",
+    "impact_ultimate" => "Ultimate",
     "blade" => "Blade",
     "blunt" => "Blunt strike",
     "magic" => "Magic",
@@ -61,6 +65,7 @@ defmodule Moba.SoundMix do
     end
   end
 
+  defp group("impact_" <> _, _), do: "impacts"
   defp group(code, _) when code in ~w(blade blunt magic shot), do: "attacks"
   defp group(code, _) when code in ~w(brush gather page stamp), do: "interface"
   defp group("rupture", _), do: "ultimates"
