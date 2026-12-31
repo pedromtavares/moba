@@ -9,7 +9,7 @@
 - [depth.js](../assets/js/faultline/depth.js) traces foreground details on the original 768 × 512 panels. [presence.js](../assets/js/faultline/presence.js) anchors light and particles to each painting. Check both orientations when replacing art.
 - The league panoramas run from `bronze.webp` through `diamond.webp`, followed by `caldera.webp` for Roshan. Scenery stays silent.
 - Keep a PNG portrait and a JPG background for each base avatar in [formation/art](../assets/static/images/formation/art). These use the supplied Dota references in `uploads/resources` and `uploads/backgrounds`. Check distribution rights before publishing.
-- Store skins under `faultline/skins/<skin code>.webp` and add matching coordinates to the eye map. Only completed heroes display skins. Training and replays use the base hero. An unmapped skin keeps its uploaded background.
+- Store skins under `faultline/skins/<skin code>.webp` and add matching coordinates to the eye map. Arena and duel replays use the equipped skin. Training uses the base hero. An unmapped skin keeps its uploaded background.
 
 ## Combat effects
 
@@ -51,6 +51,6 @@ Keep MP3 files under [assets/faultline](../assets/static/assets/faultline) keyed
 
 ## Reading a fight
 
-Each side keeps its latest action visible. **Details** opens the turn history. **Step by step** holds the next automatic action until the player chooses **Next action**. [reader.js](../assets/js/faultline/reader.js) gates the existing playback acknowledgement. [book.js](../assets/js/faultline/book.js) uses a separate canvas to replay or export a page from the battle log without advancing the fight.
+Each side keeps its latest action visible. **Details** opens the turn history. **Step by step** holds the next automatic action until the player chooses **Next action**. Timed duels omit this control so the clock keeps running. [reader.js](../assets/js/faultline/reader.js) gates the existing playback acknowledgement. [book.js](../assets/js/faultline/book.js) uses a separate canvas to replay or export a page from the battle log without advancing the fight.
 
 Run `node --test assets/js/faultline.test.mjs assets/js/combat_stage.test.mjs assets/js/mixer_levels.test.mjs` to check the catalog, portraits, panel bounds, effects and sounds. Use `mix test test/moba_web/v2/combat_scene_test.exs test/moba_web/controllers/admin/mixer_controller_test.exs` for server turn events and mixer access and persistence.

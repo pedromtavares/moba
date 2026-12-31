@@ -14,7 +14,11 @@
       <MobaWeb.V2.TrainingBattleComponent.play_controls {assigns} />
     </:stage_controls>
     <:actions>
-      <div class="row battle-actions">
+      <div
+        id={"arena-choices-#{@battle.id}-#{@turn.number}-#{@can_act}"}
+        phx-update={@can_act && "ignore"}
+        class="row battle-actions"
+      >
         <div class="col battle-action-side">
           <MobaWeb.V2.BattleLive.active_turn {assigns} turn={@control_turn} hero={@control_hero} skill={@skill} />
         </div>

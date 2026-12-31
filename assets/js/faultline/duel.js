@@ -1,5 +1,5 @@
 import {plate, paint, GUARD, STRIKE, GAZE, RECOIL} from './art.js';
-import {transformed} from './sequence.js';
+import {paintingCode, transformed} from './sequence.js';
 import {condition, fracture} from './imprints.js';
 import {frameBoss, overreach} from './depth.js';
 
@@ -29,7 +29,7 @@ export function duel(ink, images, units, {victory, vista, marks, intent, move, b
       flare(x, y, H * .6, '#ff9335', .33);
       halftone([W, H * .64, W * .72, H, W, H], .44);
     } else {
-      const code = transformed(unit) && images.has('elder_dragon') ? 'elder_dragon' : unit.code;
+      const code = transformed(unit) && images.has('elder_dragon') ? 'elder_dragon' : paintingCode(unit);
       const dead = unit.hp <= 0;
       const acting = move && move.actor === unit.side && !move.stunned;
       const close = acting && !move.charging && move.ultimate && beat === 'windup';

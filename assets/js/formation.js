@@ -31,14 +31,14 @@ function renderLineups(stage, {units, lineups, encounter, context, finished}, re
 }
 
 // Keep the Phoenix controls and static illustrations usable while the
-// optional renderer loads. Other battles keep their existing portrait art.
+// optional renderer loads.
 export function mountFormation(el) {
   if (!el) return;
   const mode = el.dataset.mode;
   const camp = el.id === 'training-party' && el.closest('#team-training-page');
   const stage = camp || el.closest('#combat-stage, #invoke-modern');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const audio = mode !== 'duel' && stage ? new TrainingAudio(stage.querySelector('[data-training-sound]')) : null;
+  const audio = stage ? new TrainingAudio(stage.querySelector('[data-training-sound]')) : null;
   let world, state, pending, starting, disposed, visible, log;
   const page = mode === 'battle' && stage?.closest('#battle-page');
   const inputs = new AbortController();
@@ -155,6 +155,8 @@ export function mountFormation(el) {
     show(units, {selected = 0, victory = false, scene, replaying = false} = {}) {
       pending = null;
       const tier = units.some(u => u.code === 'boss') ? 5 : (units.find(u => u.you) || units[0])?.build?.tier;
+      // Only the training victory layout replaces the right panel with scenery.
+      victory = victory && scene?.training;
       if (camp) {
         if (state && state.selected !== selected) audio.cue('slot' + (selected + 1));
       } else if (page) {

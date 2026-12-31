@@ -15,25 +15,21 @@
     <span class="stage-context">
       <span data-stage-context>{@combat_scene.context}</span>
       <small id="battle-initiated" data-stage-initiated>Started by {@combat_scene.initiator}</small>
-      <span :if={@battle.type not in ["pve", "league"]} class="stage-turn">
-        Turn <span data-stage-turn>{length(@combat_scene.events) + if(@battle.finished, do: 0, else: 1)}</span>
-      </span>
     </span>
     <span class="stage-turn-status" data-stage-status>{@combat_scene.status}</span>
     <div class="stage-tools">
       <button
-        :if={@battle.type in ["pve", "league"]}
         type="button"
         id="training-sound"
         class="stage-tool faultline-sound"
         data-training-sound
-        aria-label="Training sounds"
+        aria-label="Battle sounds"
         aria-pressed="true"
       >
         <span>Sound on</span>
       </button>
       <button
-        :if={@battle.type in ["pve", "league"]}
+        :if={is_nil(@combat_scene.turnDeadline)}
         id="training-step"
         type="button"
         class="stage-tool"
@@ -81,7 +77,6 @@
     style="background-image: linear-gradient(0deg, #0a111ff2, #0a111f80), url('/images/tutorial/arena-of-ascension.jpg')"
   >
     <div
-      :if={@battle.type in ["pve", "league"]}
       id="training-field"
       class="formation"
       data-mode="battle"
@@ -89,7 +84,7 @@
     >
     </div>
     <div class="stage-rift" aria-hidden="true"></div>
-    <div :if={@battle.type in ["pve", "league"]} class="fl-strip">
+    <div class="fl-strip">
       <div class="fl-roster" data-roster="left" role="list" aria-label="Allies"></div>
       <div class="fl-crest">
         <svg width="106" height="22" viewBox="0 0 108 24" fill="currentColor" aria-hidden="true">
@@ -103,7 +98,7 @@
       </div>
       <div class="fl-roster" data-roster="right" role="list" aria-label="Opponents"></div>
     </div>
-    <div :if={@battle.type in ["pve", "league"]} class="fl-turn">
+    <div class="fl-turn">
       <small>Turn</small>
       <strong data-stage-turn>{length(@combat_scene.events) + if(@battle.finished, do: 0, else: 1)}</strong>
     </div>
@@ -188,7 +183,7 @@
           </span>
         </div>
         <div class="stage-health-heading">
-          <em :if={@battle.type in ["pve", "league"]} data-health-change hidden></em>
+          <em data-health-change hidden></em>
           <span>Health</span><strong><span data-unit-hp>{unit.hp}</span><small> / <span data-unit-max-hp>{unit.maxHp}</span></small></strong>
         </div>
         <div
@@ -311,14 +306,6 @@
       </p>
     </section>
     <div
-      :if={@battle.type not in ["pve", "league"]}
-      id="stage-vfx"
-      class="stage-vfx"
-      data-mode="duel"
-      aria-hidden="true"
-    >
-    </div>
-    <div
       id="stage-duel-clock"
       class="stage-result stage-duel-clock"
       data-stage-clock
@@ -330,7 +317,7 @@
       <span class="stage-result-eyebrow" data-stage-clock-owner>{@combat_scene.status}</span>
       <strong><span data-stage-clock-seconds>{max(@turn_timer, 0)}</span><small>s</small></strong>
     </div>
-    <div :if={@battle.type in ["pve", "league"]} id="training-step-prompt" hidden>
+    <div id="training-step-prompt" hidden>
       <button type="button" id="training-step-next" aria-keyshortcuts="Space">
         <span data-step-label>Next action</span> <span aria-hidden="true">→</span>
       </button>
@@ -340,7 +327,7 @@
       <strong data-stage-result-title>{@combat_scene.status}</strong>
     </div>
   </div>
-  <div :if={@battle.type in ["pve", "league"]} class="turn-reader">
+  <div class="turn-reader">
     <dialog id="training-turn-reader" aria-labelledby="turn-reader-title">
       <header>
         <strong data-read-turn></strong>
@@ -404,7 +391,6 @@
             <% end %>
           </p>
           <button
-            :if={@battle.type in ["pve", "league"]}
             id={"action-details-#{unit.side}"}
             type="button"
             data-read-action={unit.side}

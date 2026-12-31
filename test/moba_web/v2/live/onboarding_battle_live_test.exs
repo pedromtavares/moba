@@ -33,7 +33,7 @@ defmodule MobaWeb.V2.OnboardingBattleLiveTest do
              "[phx-hook=OnboardingBattle][data-onboarding-team='#{team.id}'][data-onboarding-turn='1']"
            )
 
-    refute has_element?(view, "#training-your-turn")
+    assert has_element?(view, "#training-your-turn")
     attack(view)
     assert has_element?(view, "#attack-button[disabled]")
     refute has_element?(view, "#training-your-turn")

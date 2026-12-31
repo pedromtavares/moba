@@ -265,9 +265,6 @@ defmodule MobaWeb.V2.TrainingBattleComponent do
       onboarding_victory:
         is_nil(team_record.user_id) && replay.kind in [:farm, :opening_match] &&
           (progress != [] || (active && TeamTraining.opening_reward_pending?(run))),
-      your_turn_cue:
-        first_battle && TeamTraining.onboarding?(run) && can_act &&
-          ((opening_match && shown == 0) || (shown >= 2 && List.last(battle.turns).attacker.player_id != -1)),
       continue_id: continue_id,
       continue_path: continue_path,
       continue_label: continue_label,

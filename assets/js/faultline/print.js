@@ -1,7 +1,7 @@
 import {GAZE, GUARD, RECOIL, STRIKE, paint, plate} from './art.js';
 import {createInk, random} from './ink.js';
 import {lights} from './palette.js';
-import {panelName, sequence, statusNames, transformed} from './sequence.js';
+import {paintingCode, panelName, sequence, statusNames, transformed} from './sequence.js';
 
 const paper = '#fff3d9';
 const black = '#190f18';
@@ -48,7 +48,7 @@ function strip(ink, images, units, move, fx) {
   const {W, H, ctx, poly, shade, letter, flare, star, halftone} = ink;
   const {event, actor, target, shot, stunned, charging, tracks, ultimate} = move;
   const hero = side => units.find(u => u.side === side);
-  const code = side => transformed(event.before[side]) && images.has('elder_dragon') ? 'elder_dragon' : hero(side).code;
+  const code = side => transformed(event.before[side]) && images.has('elder_dragon') ? 'elder_dragon' : paintingCode(hero(side));
   const style = lights[tracks[0]?.code] || lights.blunt;
   const cut = actor === 'left' ? .59 : .41;
   const lean = (actor === 'left' ? 1 : -1) * W * .06;

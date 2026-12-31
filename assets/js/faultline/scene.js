@@ -1,6 +1,6 @@
 import {faces, GUARD} from './art.js';
 import {clamp, createInk} from './ink.js';
-import {previewMove} from './sequence.js';
+import {paintingCode, previewMove} from './sequence.js';
 import {duel} from './duel.js';
 import {CombatFX} from './impact.js';
 import {BattleBook} from './book.js';
@@ -25,13 +25,12 @@ async function loadPainting(code) {
 
 function required(state, inspecting) {
   const {mode, units} = state;
-  if (mode === 'duel') return [];
-  const codes = new Set(mode === 'shop' ? [] : units.map(hero => hero.code));
+  const codes = new Set(mode === 'shop' ? [] : units.map(paintingCode));
   if (mode === 'battle') codes.add(vistas[state.tier] || 'caldera');
   if (inspecting) codes.add(units[0].code === 'tusk' ? 'lina' : 'tusk');
   if (['camp', 'shop', 'mining', 'meditation'].includes(mode)) codes.add('places');
   if (mode === 'battle' || inspecting) {
-    if (codes.has('dragon_knight') ||
+    if (units.some(unit => unit.code === 'dragon_knight') ||
         units.some(unit => unit.build?.skills?.some(skill => skill.code === 'elder_dragon_form'))) {
       codes.add('elder_dragon');
     }
@@ -87,11 +86,8 @@ export class ComicStage {
       };
       this.gallery?.addEventListener('click', this.selectPose);
     }
-    this.combat = ['battle','duel'].includes(el.dataset.mode);
-    if (el.dataset.mode === 'duel') {
-      this.vitals = [...el.parentElement.querySelectorAll('.stage-vitals')];
-      for (const row of this.vitals) this.resize.observe(row);
-    } else el.append(this.canvas);
+    this.combat = el.dataset.mode === 'battle';
+    el.append(this.canvas);
     if (this.combat) this.prepareFX();
     document.fonts?.load('40px "Faultline Press"').catch(() => {});
   }
@@ -159,15 +155,8 @@ export class ComicStage {
   measure() {
     const rect = this.el.getBoundingClientRect();
     const W = Math.round(rect.width);
-    let H = Math.round(rect.height);
+    const H = Math.round(rect.height);
     if (!W || !H) return false;
-    if (this.vitals?.length) {
-      // The two loadouts wrap independently. Place the highest row in the
-      // bottom fade of the effects layer, below the smaller item activations.
-      const top = Math.min(...this.vitals.map(row => row.getBoundingClientRect().top));
-      H = Math.min(H, Math.max(1, Math.round((top - rect.top) * 1.2)));
-      this.fx.canvas.style.height = H + 'px';
-    }
     const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2100000 / (W * H)));
     const width = Math.round(W * dpr), height = Math.round(H * dpr);
     if (this.canvas.width !== width || this.canvas.height !== height || !this.ink) {

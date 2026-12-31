@@ -6,7 +6,7 @@ defmodule MobaWeb.V2.Components.CombatScene do
   alias Moba.Engine.Schema.Battler
   alias Moba.Game.Items
   @generic_effects ~w(stunned silenced disarmed invulnerable physically_invulnerable charging evade)
-  @training_statuses ~w(stunned silenced disarmed evaded miss charging invulnerable physically_invulnerable
+  @combat_statuses ~w(stunned silenced disarmed evaded miss charging invulnerable physically_invulnerable
                         inneffectable immortal executed null_armor undisarmable)a
 
   # Only the starting resources and base stats belong on screen before the
@@ -35,6 +35,7 @@ defmodule MobaWeb.V2.Components.CombatScene do
           name: hero.name,
           avatar: hero.avatar.name,
           code: hero.avatar.code,
+          skin: if(!training? && match?(%{code: _}, hero.skin), do: hero.skin.code),
           art: if(training?, do: GH.training_background_url(hero), else: GH.background_url(hero)),
           portrait: if(training?, do: GH.training_portrait_url(hero.avatar), else: GH.image_url(hero.avatar)),
           level: battler.level,
@@ -52,6 +53,7 @@ defmodule MobaWeb.V2.Components.CombatScene do
 
     %{
       id: battle.id,
+      training: training?,
       context: battle_context(battle),
       initiator: Map.get(battle.initiator, :name, ""),
       finished: battle.finished || false,
@@ -155,7 +157,7 @@ defmodule MobaWeb.V2.Components.CombatScene do
     action = if turn.item, do: "#{skill.name} + #{GH.item_display_name(turn.item)}", else: skill.name
     descriptions = Moba.Engine.effect_descriptions(turn)
 
-    event = %{
+    %{
       number: turn.number,
       actor: actor,
       target: target,
@@ -168,6 +170,8 @@ defmodule MobaWeb.V2.Components.CombatScene do
       tooltip: tooltip(action, Enum.map_join(descriptions, "\n", &elem(&1, 1))),
       kind: if(skill.code == "basic_attack", do: "physical", else: "spell"),
       flag: flag,
+      details: Enum.map(descriptions, fn {_, text} -> String.replace(text, ~r/\[\/?\w+\]/, "") end),
+      signals: combat_signals(turn, previous, actor, target),
       cues: skill_cues(turn, actor, target, skill.code, resources),
       itemCues: item_cues(turn, actor, target),
       effects: effects(descriptions, skill.code, resources),
@@ -181,15 +185,6 @@ defmodule MobaWeb.V2.Components.CombatScene do
           true -> "#{turn.attacker.name} used #{action}"
         end
     }
-
-    if battle.type in ["pve", "league"] do
-      Map.merge(event, %{
-        details: Enum.map(descriptions, fn {_, text} -> String.replace(text, ~r/\[\/?\w+\]/, "") end),
-        signals: training_signals(turn, previous, actor, target)
-      })
-    else
-      event
-    end
   end
 
   # A forged slot may contain two activations, or just one and a passive.
@@ -232,11 +227,11 @@ defmodule MobaWeb.V2.Components.CombatScene do
 
   # Control effects stay on the battler until that hero's next action. Sound
   # them on application only, after immunity and dispels have been resolved.
-  defp training_signals(turn, previous, actor, target) do
+  defp combat_signals(turn, previous, actor, target) do
     applied =
       for {side, battler} <- [{actor, turn.attacker}, {target, turn.defender}],
           prior = find_battler(previous, battler.hero_id, battler.player_id),
-          field <- @training_statuses,
+          field <- @combat_statuses,
           Map.get(battler, field),
           turn.number == 1 || !Map.get(prior, field) do
         %{side: side, code: Atom.to_string(field)}

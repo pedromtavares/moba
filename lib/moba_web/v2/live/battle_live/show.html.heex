@@ -38,7 +38,7 @@ log_modal_open? = log_modal? && @show_combat_log %>
     <div id="combat-log-panel" hidden={@preview && !@show_combat_log}>
       {render_slot(Map.get(assigns, :log_header, []))}
       <section
-        :if={@preview && @battle.type in ["pve", "league"]}
+        :if={@preview}
         id="battle-book"
         phx-update="ignore"
         aria-label="Illustrated battle log"
@@ -62,7 +62,7 @@ log_modal_open? = log_modal? && @show_combat_log %>
           <button id="book-play" type="button" data-play>Play page</button>
         </div>
       </section>
-      <div :if={@preview && @battle.type in ["pve", "league"]} id="battle-book-details"></div>
+      <div :if={@preview} id="battle-book-details"></div>
       <div :if={!@preview} class="row battle-matchup">
         <div class="col-12 col-md-5 battle-contender">
           <.hero

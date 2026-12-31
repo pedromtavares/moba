@@ -116,19 +116,6 @@
   .stage-footer p { margin: 0; color: #b5c1cf; font-size: 12px; line-height: 1.5; }
   &[data-next=left] .stage-left .stage-allegiance, &[data-next=right] .stage-right .stage-allegiance { color: #f5d38b; }
   &[data-next=left] .stage-left .stage-health, &[data-next=right] .stage-right .stage-health { border-color: #ebcc8077; }
-  // Duels keep their meters inside the portrait. Frame the cast above them
-  // and composite its lighting behind the headings, conditions and stats.
-  .stage-vfx { position: absolute; z-index: 0; inset: 0; pointer-events: none; overflow: hidden; }
-  .stage-vfx .combat-models {
-    display: block; width: 100%;
-    mask-image: linear-gradient(#000 79%, transparent);
-  }
-  // Filtering the entire fallen fighter creates a stacking context that
-  // traps its vitals behind the finishing blow.
-  &[data-presenting=true] .stage-world:has(.stage-vfx) .stage-fighter[data-dead=true] {
-    filter: none;
-    .stage-art { filter: grayscale(1) brightness(.6); }
-  }
   .stage-result { position: absolute; z-index: 4; top: 34%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 85%; padding: 20px 36px; border: 1px solid #e2bd7366; border-radius: 7px; background: linear-gradient(120deg, #111c2bf2, #1a1823f2); box-shadow: 0 15px 70px #000a, 0 0 45px #d6ae6c15; text-align: center; }
   .stage-log-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; margin-top: 14px; padding: 7px 13px; border: 1px solid #d8b77d66; border-radius: 5px; background: #e0ba680c; color: #e7c994; font: 800 12px/1.2 'Nunito', sans-serif; }
   .stage-log-toggle:hover, .stage-log-toggle[aria-expanded=true] { border-color: #efd194bb; background: #e0ba6826; color: #ffe6b8; }
@@ -145,12 +132,6 @@
 @media (max-width: 767px) {
   .game-page .combat-stage {
     .stage-world { min-height: 420px; }
-    // Both titles span the portraits on phones. Keep the whole strike
-    // below them, with the same space for the cast as on a wider stage.
-    .stage-world:has(.stage-vfx) { min-height: 492px; }
-    .stage-world:has(.stage-vfx) .stage-fighter-heading h2 { font-size: clamp(16px, 4.75vw, 22px); }
-    .stage-vfx { top: 72px; }
-    .stage-vfx .combat-models { mask-image: linear-gradient(transparent, #000 10% 79%, transparent); }
     .stage-heading { padding: 10px 12px; }
     .stage-tools { margin-inline-start: auto; }
     .stage-speed-label { display: none; }
@@ -273,22 +254,6 @@
 
 .game-page .combat-stage {
   .stage-control-labels { position: absolute; z-index: 2; top: 29%; left: 50%; transform: translateX(-50%); display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; max-width: 90%; pointer-events: none; }
-  // Keep badges with the name, outside the strike. Their row follows
-  // the height of the heading, even when the hero name wraps.
-  .stage-world:has(.stage-vfx) {
-    .stage-fighter { display: flex; flex-direction: column; }
-    .stage-fighter-heading { order: -1; padding-bottom: 0; }
-    .stage-control-labels { position: relative; inset: auto; transform: none; margin: 4px 13px 0; justify-content: start; }
-    .stage-right .stage-control-labels { justify-content: end; }
-    @media (min-width: 768px) {
-      .stage-fighter-heading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
-      .stage-right .stage-fighter-heading { flex-direction: row-reverse; }
-      .stage-fighter-heading h2 { order: 1; flex: 0 0 100%; }
-      .stage-meta, .stage-allegiance { margin: 0; }
-      .stage-control-labels { margin-inline: 28px; }
-      [data-control-label] { padding: 3px 8px; font-size: 10px; }
-    }
-  }
   [data-control-label] { padding: 5px 11px; border: 1px solid #f0c575aa; border-radius: 4px; background: #241b10ed; color: #ffe2a0; font-size: 12px; font-weight: 900; line-height: 1.2; letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 0 12px #edb84966; box-shadow: 0 3px 18px #0006, 0 0 20px #dca84e26; }
   [data-control-label=silenced] { border-color: #c39ae4aa; background: #23172fed; color: #e9cbff; text-shadow: 0 0 12px #bf80ed66; box-shadow: 0 3px 18px #0006, 0 0 20px #a45cd926; }
 

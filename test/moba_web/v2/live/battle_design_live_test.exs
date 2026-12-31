@@ -26,7 +26,7 @@ defmodule MobaWeb.V2.BattleDesignLiveTest do
     assert has_element?(view, "#turn-1 .combat-turn-heading h3", "#{attacker.name} used Basic Attack")
     refute has_element?(view, "#scroll-to-turn")
     assert has_element?(view, "#combat-log-panel[hidden]")
-    refute has_element?(view, "#battle-book")
+    assert has_element?(view, "#battle-book canvas")
     assert has_element?(view, "#combat-stage[phx-hook=CombatStage][phx-update=ignore]")
     scene = combat_scene(view)
     assert Enum.map(scene["events"], & &1["number"]) == Enum.map(Engine.get_battle!(battle.id).turns, & &1.number)
@@ -98,6 +98,12 @@ defmodule MobaWeb.V2.BattleDesignLiveTest do
 
     initial_deadline = combat_scene(view)["turnDeadline"]
     assert is_integer(initial_deadline)
+    assert has_element?(view, "#training-field[data-mode=battle]")
+    assert has_element?(view, "#training-sound")
+    assert has_element?(view, "#training-turn-reader")
+    assert has_element?(view, "#attack-button #training-your-turn")
+    assert has_element?(view, "#opening-skill-tip")
+    refute has_element?(view, "#training-step")
     assert has_element?(view, "#combat-stage #stage-duel-clock:not([hidden])[role=timer]")
     assert has_element?(view, "#stage-duel-clock [data-stage-clock-owner]", "Your turn")
     assert has_element?(view, "#battle-ready[hidden]")

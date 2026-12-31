@@ -55,7 +55,7 @@ export class TrainingAudio {
     if (!this.button) return;
     this.button.hidden = !window.AudioContext;
     this.button.ariaPressed = String(enabled);
-    this.button.title = enabled ? 'Mute training sounds' : 'Enable training sounds';
+    this.button.title = enabled ? 'Mute battle sounds' : 'Enable battle sounds';
     this.button.querySelector('span').textContent = enabled ? 'Sound on' : 'Sound off';
   }
 

@@ -2,7 +2,7 @@ import {createInk} from './ink.js';
 import {CombatFX} from './impact.js';
 import {duel} from './duel.js';
 import {scars} from './direction.js';
-import {panelName} from './sequence.js';
+import {paintingCode, panelName} from './sequence.js';
 import {composePage, printPage} from './print.js';
 
 const pageSize = 3;
@@ -49,7 +49,7 @@ export class BattleBook {
   show(scene, open, tempo) {
     const count = scene.events.length;
     const key = scene.id + '/' + count;
-    const available = open && count && scene.units.every(u => this.images.has(u.code));
+    const available = open && count && scene.units.every(u => this.images.has(paintingCode(u)));
     if (!available || !tempo || tempo !== this.tempo) this.stop();
     if (!available) {
       this.root.hidden = true;

@@ -203,13 +203,11 @@ defmodule MobaWeb.V2.CombatSceneTest do
 
     battle = %{battle | turns: [first, second]}
 
-    for mode <- ~w(pve league) do
+    for mode <- ~w(pve league match duel) do
       [hit, counter] = CombatScene.build(%{battle | type: mode}, initial, initial, %{id: 10}).events
       assert hit.signals == [%{side: "right", code: "silenced"}, %{side: "right", code: "disarmed"}]
       assert counter.signals == [%{side: "right", code: "interrupted"}, %{side: "left", code: "inneffectable"}]
     end
-
-    refute Enum.any?(CombatScene.build(battle, initial, initial, %{id: 10}).events, &Map.has_key?(&1, :signals))
   end
 
   test "bleed ticks, auto-survival and copied abilities play once on the correct side", %{

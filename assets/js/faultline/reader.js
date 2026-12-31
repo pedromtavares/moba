@@ -99,15 +99,17 @@ export class TurnReader {
     this.forward = find('#turn-reader-next');
     this.listeners = new AbortController();
     const listen = (el, type, fn) => el.addEventListener(type, fn, {signal: this.listeners.signal});
-    try { this.stepping = localStorage.getItem(key) === 'on'; } catch (_) { /* optional */ }
-    this.step.setAttribute('aria-pressed', String(!!this.stepping));
-    listen(this.step, 'click', () => {
-      this.stepping = !this.stepping;
-      this.step.setAttribute('aria-pressed', String(this.stepping));
-      try { localStorage.setItem(key, this.stepping ? 'on' : 'off'); } catch (_) { /* optional */ }
-      if (!this.stepping && !this.reading) this.resume();
-      else if (!stage.busy) stage.trainingReady();
-    });
+    if (this.step) {
+      try { this.stepping = localStorage.getItem(key) === 'on'; } catch (_) { /* optional */ }
+      this.step.setAttribute('aria-pressed', String(!!this.stepping));
+      listen(this.step, 'click', () => {
+        this.stepping = !this.stepping;
+        this.step.setAttribute('aria-pressed', String(this.stepping));
+        try { localStorage.setItem(key, this.stepping ? 'on' : 'off'); } catch (_) { /* optional */ }
+        if (!this.stepping && !this.reading) this.resume();
+        else if (!stage.busy) stage.trainingReady();
+      });
+    }
     listen(this.next, 'click', () => this.resume());
     listen(this.back, 'click', () => this.read(this.index - 1));
     listen(this.forward, 'click', () => this.read(this.index + 1));
@@ -156,7 +158,7 @@ export class TurnReader {
     const {units} = this.stage.scene;
     const hero = units.find(u => u.side === turn.actor);
     const find = selector => this.dialog.querySelector(selector);
-    find('[data-read-turn]').textContent = 'Turn ' + turn.number + '  /  ' + (hero.you ? 'Your hero' : 'Opponent');
+    find('[data-read-turn]').textContent = 'Turn ' + turn.number + '  /  ' + (hero.you ? 'Your hero' : panelName(hero));
     find('#turn-reader-title').textContent = panelName(hero) + ' · ' + turn.skill;
     find('[data-read-changes]').replaceChildren(...changeText(explainTurn(turn, units)));
     const hints = new Set(turn.signals?.map(s => controlHints[s.code]).filter(Boolean));
@@ -207,7 +209,7 @@ export class TurnReader {
   // Gate only the existing acknowledgement. No extra battle action or timer
   // is sent. A stale frame can never be acknowledged from a later pairing.
   hold(frame, callback) {
-    if (!frame || frame === this.approved || !(this.stepping || this.reading)) return false;
+    if (this.stage.scene.turnDeadline || !frame || frame === this.approved || !(this.stepping || this.reading)) return false;
     this.waiting = {frame, callback};
     this.prompt.hidden = this.reading;
     const {scene} = this.stage;
@@ -238,5 +240,5 @@ export class TurnReader {
 }
 
 export function mountReader(stage) {
-  if (stage.el.querySelector('#training-step')) return new TurnReader(stage);
+  if (stage.el.querySelector('#training-turn-reader')) return new TurnReader(stage);
 }

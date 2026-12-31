@@ -381,25 +381,23 @@ test('both sides can draw every skill and the other training screens on narrow a
   }
 });
 
-test('duel effects stay above the higher of two independently wrapping loadouts', t => {
-  const previous = globalThis.window;
-  t.after(() => { globalThis.window = previous; });
-  globalThis.window = {devicePixelRatio: 1};
-  const rect = {top: 80, left: 10, width: 1280, height: 360};
-  const bar = top => ({getBoundingClientRect: () => ({top: rect.top + top})});
-  const stage = Object.assign(Object.create(ComicStage.prototype), {
-    el: {getBoundingClientRect: () => rect, closest: () => null},
-    canvas: {}, context: {setTransform() {}}, fx: {canvas: {style: {}}}, state: {}
+test('arena skins use their paintings while attacks keep the base hero weapon', () => {
+  const cast = units.map(u => u.side === 'left' ? {...u, skin: 'slayer'} : u);
+  const {ink} = drawing(900, 410);
+  const drawn = [];
+  ink.ctx.drawImage = image => drawn.push(image);
+  duel(ink, images, cast);
+  assert.ok(drawn.includes(images.get('skins/slayer')));
+  assert.ok(!drawn.includes(images.get('lina')));
+  assert.equal(sequence(turn('basic_attack'), cast).tracks[0].code, 'magic');
+});
+
+test('a timed duel cannot be paused by a step preference or an open log', () => {
+  const reader = Object.assign(Object.create(TurnReader.prototype), {
+    stage: {scene: {turnDeadline: 1000}}, stepping: true, dialog: {open: true}
   });
-  for (const [width, height, left, right] of [[1280, 360, 152, 175], [364, 420, 163, 140], [1702, 488, 280, 280]]) {
-    Object.assign(rect, {width, height});
-    stage.vitals = [bar(left), bar(right)];
-    assert.ok(stage.measure());
-    const h = stage.canvas.height;
-    assert.equal(stage.fx.canvas.style.height, h + 'px');
-    assert.ok(h * .8 < Math.min(left, right));
-    assert.ok(h >= Math.min(left, right));
-  }
+  assert.equal(reader.hold('replay-2', () => {}), false);
+  assert.equal(reader.waiting, undefined);
 });
 
 test('a reduced motion preview holds the strike on resize and plays its sound once', () => {

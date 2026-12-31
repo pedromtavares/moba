@@ -5,6 +5,7 @@ import {stateSound, voices} from './mix.js';
 // mixer consume this timeline, in milliseconds at Normal speed.
 export const traps = new Set(['dream_coil', 'psionic_trap', 'remote_mines']);
 export const channels = new Set(['assassinate', 'illuminate', 'echo_stomp']);
+export const paintingCode = unit => unit.skin ? 'skins/' + unit.skin : unit.code;
 export const panelName = unit => unit.code === 'boss' ? 'Roshan' : unit.avatar;
 export const statusNames = {
   stunned: 'Stunned', silenced: 'Silenced', disarmed: 'Disarmed', evaded: 'Evaded',

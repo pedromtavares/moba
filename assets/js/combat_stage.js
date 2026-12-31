@@ -54,7 +54,7 @@ export default {
       entries.forEach(({target, contentRect}) => this.fitEffects(target, contentRect.width, contentRect.height));
     });
     this.el.querySelectorAll('[data-stage-effects]').forEach(row => this.effectObserver.observe(row));
-    this.formation = this.mountFormation?.(this.el.querySelector('#training-field') || this.el.querySelector('#stage-vfx'));
+    this.formation = this.mountFormation?.(this.el.querySelector('#training-field'));
     this.reader = this.mountReader?.(this);
     this.reset(JSON.parse(this.el.dataset.scene));
   },

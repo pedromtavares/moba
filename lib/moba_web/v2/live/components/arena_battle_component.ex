@@ -111,24 +111,15 @@ defmodule MobaWeb.V2.ArenaBattleComponent do
 
     enabled = automatic_turn || (active && battle.finished && mode == :match)
 
-    scene =
-      CombatScene.build(battle, initial, turn, player)
-      |> Map.merge(%{
-        context: "Arena · 3v3",
-        turnDeadline: nil,
-        fullReplay: true,
-        trainingPlayback: %{enabled: enabled, frame: frame}
-      })
-
     can_act = active && !battle.finished && !automatic_turn
     recorded_battles = battles |> Enum.take_while(&(&1.id <= battle.id)) |> Enum.reverse()
 
     lineups =
-      for {side, picks, name} <- [
-            {:player, match.player_picks, username(match.player)},
-            {:opponent, match.opponent_picks, username(match.opponent)}
+      for {owner, picks, name} <- [
+            {match.player_id, match.player_picks, username(match.player)},
+            {match.opponent_id, match.opponent_picks, username(match.opponent)}
           ] do
-        owner = if side == :player, do: match.player_id, else: match.opponent_id
+        side = if owner == battle.attacker_player_id, do: :left, else: :right
 
         units =
           for pick <- Enum.reject(picks, &is_nil/1) do
@@ -150,6 +141,34 @@ defmodule MobaWeb.V2.ArenaBattleComponent do
 
         %{side: side, name: name, units: units}
       end
+
+    rosters =
+      for lineup <- lineups, into: %{} do
+        portraits =
+          for unit <- lineup.units do
+            state =
+              cond do
+                unit.hero.id in [battle.attacker_id, battle.defender_id] -> :current
+                unit.fallen -> :fallen
+                true -> :reserve
+              end
+
+            %{avatar: unit.hero.avatar.name, portrait: GH.training_portrait_url(unit.hero.avatar), state: state}
+          end
+
+        {lineup.side, portraits}
+      end
+
+    scene =
+      CombatScene.build(battle, initial, turn, if(owner?, do: player))
+      |> Map.merge(%{
+        context: "Arena · 3v3",
+        lineups: rosters,
+        encounter: %{label: "Arena", duel: length(recorded_battles)},
+        turnDeadline: nil,
+        fullReplay: true,
+        trainingPlayback: %{enabled: enabled, frame: frame}
+      })
 
     assign(socket,
       match: match,

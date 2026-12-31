@@ -51,7 +51,7 @@ defmodule MobaWeb.V2.ArenaBattleLiveTest do
     assert has_element?(view, "#battle-speed-normal[aria-pressed=true]")
     assert has_element?(view, "#battle-speed-fast .ui-play + .ui-play")
     assert has_element?(view, "#battle-speed-instant .ui-bolt")
-    refute has_element?(view, "[data-stage-sound]")
+    assert has_element?(view, "#training-sound[data-training-sound]")
 
     render_hook(view, "battle-speed", %{"speed" => "fast"})
     assert Game.get_player!(a.player.id).preferences.battle_speed == :fast
@@ -74,11 +74,36 @@ defmodule MobaWeb.V2.ArenaBattleLiveTest do
     conn = log_in_player(a.conn, player_id: a.player.id)
     {:ok, view, _} = live(conn, "/matches/#{match.id}/battles")
     assert has_element?(view, "#arena-battle-page #combat-stage")
+    assert has_element?(view, "#training-field[data-mode=battle]")
+    assert has_element?(view, "#training-sound")
+    assert has_element?(view, "#training-step")
+    assert has_element?(view, "#training-turn-reader")
+    assert has_element?(view, "#battle-book canvas")
+    assert has_element?(view, "#attack-button #training-your-turn")
+    assert has_element?(view, "#opening-skill-tip")
+    assert has_element?(view, "#pick-basic-attack[data-cast=basic_attack][data-opening-tip]")
+    refute has_element?(view, "[data-onboarding-team]")
+
+    [data] =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#combat-stage")
+      |> LazyHTML.attribute("data-scene")
+
+    scene = Jason.decode!(data)
+    assert scene["encounter"]["duel"] == 1
+
+    for side <- ["left", "right"] do
+      assert Enum.map(scene["lineups"][side], & &1["state"]) == ["current", "reserve", "reserve"]
+    end
+
     assert has_element?(view, "#training-auto-battle[aria-keyshortcuts='T']", "Auto battle")
     assert has_element?(view, "#training-auto-match[aria-keyshortcuts='G']", "Auto all battles")
     assert has_element?(view, "#attack-button:not([disabled])")
     view |> element("#training-auto-battle") |> render_click()
     assert has_element?(view, "#training-auto-battle[aria-pressed=true]", "Pause")
+    refute has_element?(view, "#training-your-turn, #opening-skill-tip")
     view |> element("#training-auto-battle") |> render_click()
     assert has_element?(view, "#training-auto-battle[aria-pressed=false]", "Auto battle")
 
@@ -112,6 +137,7 @@ defmodule MobaWeb.V2.ArenaBattleLiveTest do
     conn = log_in_player(a.conn, player_id: spectator.id)
     {:ok, view, _} = live(conn, "/matches/#{match.id}/battles")
     refute has_element?(view, "#training-auto-battle")
+    refute has_element?(view, "#training-your-turn, #opening-skill-tip")
     assert has_element?(view, "#attack-button[disabled]")
 
     view

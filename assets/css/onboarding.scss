@@ -26,16 +26,8 @@
   35% { filter: brightness(1.2); transform: translateY(-3px); }
 }
 
-.game-page [data-opening-match] #battle-page:has(#training-field) {
+.game-page #battle-page:has(#training-field) {
   #battle-ready p { text-wrap: balance; }
-  @media (max-width: 767px) {
-    #training-battle-result .battle-continue-hotkey { display: none; }
-  }
-  #battle-bar .battle-active-turn .action-submit > .col {
-    flex-direction: column;
-    align-items: stretch;
-    scroll-margin-block: 8px;
-  }
   #opening-skill-tip {
     max-width: 45ch; min-height: 2.5em; margin: 7px auto 0;
     color: #fff0cf; font: 800 clamp(13px,1.1vw,17px)/1.25 'Nunito',sans-serif;
@@ -54,6 +46,12 @@
     }
   }
   &:has(#combat-stage[data-presenting=true]) #opening-skill-tip { visibility: hidden; }
+}
+
+.game-page [data-opening-match] #battle-page:has(#training-field) {
+  @media (max-width: 767px) {
+    #training-battle-result .battle-continue-hotkey { display: none; }
+  }
   #opening-handoff {
     display: flex; justify-content: center; align-items: center; gap: .8em;
     color: #ffe8be; font: 800 clamp(14px,2vw,22px)/1 'Nunito',sans-serif;

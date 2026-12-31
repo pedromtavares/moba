@@ -182,7 +182,7 @@
       > .row > .col { min-width: 0; display: flex; flex-direction: column; }
       .battle-items-row { margin-top: 0 !important; grid-row: 1; grid-column: 2; }
       .action-submit { grid-row: 1; grid-column: 3; align-self: center; }
-      .action-submit > .col { flex-direction: row; }
+      .action-submit > .col { align-items: stretch; scroll-margin-block: 8px; }
     }
     .command-label {
       display: flex; align-items: center; justify-content: start; gap: 8px;
@@ -312,7 +312,7 @@
 }
 // Results stay in the LiveView-owned bar. Let it share a grid cell with
 // the painted stage so the same controls work for clicks, Space and replay.
-.game-page #battle-page:has(#training-field):has(.is-stage-victory) {
+.game-page #battle-page:has(#training-field):has(.is-stage-victory:not(.arena-fight-result)) {
   &:has(.combat-stage[data-presenting=true]) #battle-bar { display: none; }
   &:not(:has(.combat-stage[data-presenting=true])) {
     display: grid; grid-template-columns: minmax(0,1fr); gap: 0;
